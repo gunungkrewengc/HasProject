@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>HasProject</title>
+<style>
+:root{
+  --bg:#090d16;--card:#111827;--card2:#172033;--border:#24314a;
+  --text:#f1f5f9;--muted:#94a3b8;--accent:#06b6d4;--accent2:#22d3ee;
+  --green:#10b981;--amber:#f59e0b;--red:#ef4444;--purple:#a855f7;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:13px;overflow-x:hidden;}
+button,input,select,textarea{font-family:inherit;font-size:12px;color:var(--text);}
+button{cursor:pointer;border:none;outline:none;}
+input,select,textarea{background:#0b1220;border:1px solid var(--border);border-radius:9px;padding:8px 10px;width:100%;outline:none;}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);}
+input::placeholder,textarea::placeholder{color:#64748b;}
+
+.topbar{position:sticky;top:0;z-index:40;background:rgba(9,13,22,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:8px 10px;}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.brand{display:flex;align-items:center;gap:7px;min-width:0;}
+.logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#06b6d4,#2563eb);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#090d16;flex-shrink:0;}
+.brand-name{font-weight:800;font-size:15px;letter-spacing:.2px;white-space:nowrap;}
+.pill{font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;border:1px solid var(--border);background:var(--card2);white-space:nowrap;}
+.pill.ok{color:var(--green);border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.1);}
+.pill.live{color:#fff;border-color:var(--red);background:var(--red);}
+.pill.warn{color:var(--amber);border-color:rgba(245,158,11,.4);}
+
+.telemetry{margin-top:6px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px 9px;}
+.tel-head{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;}
+.tel-metrics{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;flex-wrap:wrap;}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.tel-detail{margin-top:7px;padding-top:7px;border-top:1px dashed var(--border);font-size:11px;color:var(--muted);display:none;line-height:1.5;}
+.tel-detail.open{display:block;}
+
+.page{display:none;padding:10px 10px 84px 10px;max-width:560px;margin:0 auto;}
+.page.active{display:block;}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:10px;margin-bottom:10px;}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.card-title{font-weight:700;font-size:13px;}
+.card-sub{font-size:11px;color:var(--muted);}
+
+.canvas-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px;flex-wrap:wrap;}
+.seg{display:inline-flex;background:#0b1220;border:1px solid var(--border);border-radius:9px;padding:2px;gap:2px;}
+.seg button{padding:5px 8px;border-radius:7px;background:transparent;color:var(--muted);font-size:11px;font-weight:600;}
+.seg button.active{background:var(--accent);color:#06131c;font-weight:700;}
+
+.stage-wrap{width:100%;display:flex;justify-content:center;align-items:center;background:#05080f;border:1px solid var(--border);border-radius:10px;padding:6px;overflow:hidden;}
+.stage{position:relative;width:100%;aspect-ratio:16/9;max-height:260px;background:#0b1220;border-radius:7px;overflow:hidden;touch-action:none;user-select:none;}
+.stage.bg-black{background:#000;}
+.stage-grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(148,163,184,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.06) 1px,transparent 1px);background-size:20px 20px;}
+.snap-v,.snap-h{position:absolute;background:rgba(34,211,238,.65);pointer-events:none;display:none;z-index:99;}
+.snap-v{top:0;bottom:0;left:50%;width:1px;}
+.snap-h{left:0;right:0;top:50%;height:1px;}
+
+.layer-el{position:absolute;border:1.5px solid rgba(148,163,184,.45);border-radius:4px;overflow:visible;touch-action:none;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.72);}
+.layer-el.selected{border:2px solid var(--accent2);box-shadow:0 0 0 1px rgba(34,211,238,.35);}
+.layer-el.locked{border-style:dashed;border-color:var(--amber);}
+.layer-inner{width:100%;height:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;border-radius:3px;}
+.layer-inner img{width:100%;height:100%;object-fit:fill;pointer-events:none;}
+.layer-tag{position:absolute;top:2px;left:3px;font-size:9px;font-weight:700;background:rgba(9,13,22,.82);color:var(--accent2);padding:1px 5px;border-radius:4px;pointer-events:none;max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.layer-empty{font-size:10px;color:var(--muted);text-align:center;padding:4px;pointer-events:none;}
+.layer-txt-preview{width:100%;padding:2px 4px;font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;}
+
+.handle{position:absolute;width:32px;height:32px;display:none;align-items:center;justify-content:center;z-index:20;touch-action:none;}
+.layer-el.selected:not(.locked) .handle{display:flex;}
+.handle::after{content:'';width:12px;height:12px;border-radius:50%;background:var(--accent2);border:2px solid #090d16;box-shadow:0 0 4px rgba(0,0,0,.6);}
+.h-nw{top:-16px;left:-16px;}
+.h-ne{top:-16px;right:-16px;}
+.h-sw{bottom:-16px;left:-16px;}
+.h-se{bottom:-16px;right:-16px;}
+
+.inspector{margin-top:8px;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;}
+.insp-row{display:flex;align-items:center;justify-content:space-between;gap:5px;}
+.coords{display:flex;gap:8px;font-size:11px;font-family:monospace;color:var(--accent2);white-space:nowrap;}
+.btn-xs{padding:5px 8px;border-radius:7px;background:#0b1220;border:1px solid var(--border);color:var(--text);font-size:11px;font-weight:600;white-space:nowrap;}
+.btn-xs:active{transform:scale(.97);}
+.btn-xs.accent{background:rgba(6,182,212,.15);border-color:var(--accent);color:var(--accent2);}
+.btn-xs.danger{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.45);color:#fca5a5;}
+.btn-xs:disabled{opacity:.4;cursor:not-allowed;}
+
+.add-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;}
+.add-btn{background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--text);}
+.add-btn span.ic{font-size:15px;}
+.add-btn:active{border-color:var(--accent);}
+
+.item-box{background:#0c1322;border:1px solid var(--border);border-radius:11px;padding:9px;margin-top:8px;}
+.item-box.active-item{border-color:var(--accent);}
+.row{display:flex;gap:6px;align-items:center;}
+.row > .grow{flex:1;min-width:0;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.lbl{display:block;font-size:11px;color:var(--muted);margin:6px 0 3px 0;}
+.hint{font-size:10.5px;color:var(--muted);margin-top:3px;}
+
+.collapse-btn{width:100%;display:flex;align-items:center;justify-content:space-between;background:var(--card2);border:1px solid var(--border);border-radius:9px;padding:7px 9px;margin-top:7px;font-size:11.5px;font-weight:600;}
+.collapse-body{display:none;padding:8px;margin-top:4px;background:#090e1a;border:1px solid var(--border);border-radius:9px;}
+.collapse-body.open{display:block;}
+
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card2);border:1px solid var(--border);border-radius:9px;padding:7px 9px;margin-top:7px;}
+.toggle{width:38px;height:21px;border-radius:99px;background:#334155;position:relative;flex-shrink:0;transition:.2s;}
+.toggle::after{content:'';width:17px;height:17px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:.2s;}
+.toggle.on{background:var(--accent);}
+.toggle.on::after{left:19px;}
+
+.check-row{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:11.5px;background:#111a2c;border:1px solid var(--border);border-radius:8px;padding:6px 8px;}
+.check-row input[type=checkbox]{width:16px;height:16px;accent-color:var(--green);margin:0;}
+.check-row.disabled{opacity:.5;}
+
+.slider-row{margin-top:5px;}
+.slider-top{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);}
+input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
+
+.btn-primary{width:100%;padding:12px;border-radius:12px;background:linear-gradient(135deg,#06b6d4,#2563eb);color:#fff;font-weight:800;font-size:14px;letter-spacing:.3px;box-shadow:0 4px 16px rgba(6,182,212,.25);}
+.btn-primary:active{transform:scale(.99);}
+.btn-danger{width:100%;padding:11px;border-radius:11px;background:var(--red);color:#fff;font-weight:800;font-size:13px;}
+.btn-sec{padding:9px 11px;border-radius:9px;background:var(--card2);border:1px solid var(--border);color:var(--text);font-weight:700;font-size:12px;}
+
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(9,13,22,.97);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 4px 8px 4px;}
+.nav button{background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:600;padding:4px 2px;border-radius:8px;}
+.nav button.active{color:var(--accent2);background:rgba(6,182,212,.1);}
+.nav button span.ni{font-size:16px;}
+
+.toast{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);z-index:90;background:#0f172a;border:1px solid var(--accent);color:#fff;padding:7px 13px;border-radius:99px;font-size:11.5px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.5);display:none;max-width:92%;text-align:center;}
+.status-box{background:#0b1220;border:1px solid var(--border);border-radius:10px;padding:9px;font-family:monospace;font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#cbd5e1;}
+.sniff-item{background:#0b1220;border:1px solid var(--border);border-radius:9px;padding:8px;margin-top:6px;}
+.sniff-url{font-size:10.5px;color:#cbd5e1;word-break:break-all;margin:4px 0;}
+.ses-item{background:#0b1220;border:1px solid var(--border);border-radius:10px;padding:8px 9px;margin-top:6px;cursor:pointer;transition:.15s;}
+.ses-item.active{border-color:var(--accent2);background:#0f1b2e;box-shadow:0 0 0 1px rgba(34,211,238,.28);}
+.ses-meta{font-size:10.5px;color:var(--muted);margin-top:3px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;}
+
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="top-row">
+    <div class="brand">
+      <div class="logo">H</div>
+      <div class="brand-name">HasProject</div>
+      <span id="liveBadge" class="pill ok">Siap</span>
+    </div>
+    <span id="netBadge" class="pill">Offline • 0 KB</span>
+  </div>
+  <div class="telemetry">
+    <div class="tel-head" onclick="toggleTelemetry()">
+      <div class="tel-metrics">
+        <span id="telDot" class="dot" style="background:var(--green)"></span>
+        <span id="telCpu">CPU 4%</span>
+        <span style="color:var(--border)">|</span>
+        <span id="telRam">RAM 0.46 GB</span>
+        <span style="color:var(--border)">|</span>
+        <span id="telMode" style="color:var(--accent2)">COPY</span>
+      </div>
+      <span id="telArrow" style="color:var(--muted);font-size:11px;">▾</span>
+    </div>
+    <div id="telDetail" class="tel-detail"></div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 1: STUDIO ==================== -->
+<div id="page-studio" class="page active">
+  <div class="card">
+    <div class="canvas-tools">
+      <div class="seg">
+        <button id="bgDirectBtn" class="active" onclick="setBgMode('direct')">Langsung Video</button>
+        <button id="bgBlackBtn" onclick="setBgMode('black')">Latar Hitam</button>
+      </div>
+      <select id="ratioSelect" style="width:auto;padding:5px 8px;font-size:11px;" onchange="setCanvasRatio(this.value)">
+        <option value="source">Rasio Asli</option>
+        <option value="16:9">16:9 (YouTube)</option>
+        <option value="9:16">9:16 (TikTok)</option>
+        <option value="1:1">1:1 (Persegi)</option>
+        <option value="4:5">4:5 (Feed)</option>
+        <option value="4:3">4:3 (Klasik)</option>
+        <option value="custom">Bebas (Custom)</option>
+      </select>
+    </div>
+    <div id="customRatioRow" class="grid2" style="display:none;margin-bottom:7px;">
+      <input type="number" id="customW" value="16" min="1" max="100" placeholder="Lebar" oninput="updateCustomRatio()">
+      <input type="number" id="customH" value="9" min="1" max="100" placeholder="Tinggi" oninput="updateCustomRatio()">
+    </div>
+
+    <div class="stage-wrap">
+      <div id="stage" class="stage">
+        <div class="stage-grid"></div>
+        <div id="snapV" class="snap-v"></div>
+        <div id="snapH" class="snap-h"></div>
+      </div>
+    </div>
+
+    <div class="inspector">
+      <div class="insp-row">
+        <strong id="inspName" style="color:var(--accent2);font-size:12px;">Video Utama</strong>
+        <div id="inspCoords" class="coords">X:0% Y:0% W:100% H:100%</div>
+      </div>
+      <div class="insp-row">
+        <button class="btn-xs" id="btnLock" onclick="toggleLockSelected()">Kunci</button>
+        <button class="btn-xs" onclick="centerSelected()">Tengah</button>
+        <button class="btn-xs" onclick="fitSelected()">Fit</button>
+        <button class="btn-xs accent" onclick="resetSelected()">Reset Asli</button>
+      </div>
+      <div class="insp-row">
+        <button class="btn-xs" style="flex:1" onclick="zMoveSelected(1)">▲ Ke Depan</button>
+        <button class="btn-xs" style="flex:1" onclick="zMoveSelected(-1)">▼ Ke Belakang</button>
+        <button class="btn-xs danger" id="btnDelLayer" style="flex:1" onclick="deleteSelectedLayer()">Hapus Layer</button>
+      </div>
+    </div>
+
+    <div class="add-grid">
+      <button class="add-btn" onclick="addVideo()"><span class="ic">🎬</span>+ Video</button>
+      <button class="add-btn" onclick="addImage()"><span class="ic">🖼️</span>+ Gambar</button>
+      <button class="add-btn" onclick="addText()"><span class="ic">🔤</span>+ Teks</button>
+      <button class="add-btn" onclick="addAudio()"><span class="ic">🎵</span>+ Audio</button>
+    </div>
+  </div>
+
+  <!-- Sumber Video -->
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Sumber Video</div>
+        <div class="card-sub">Link video, audio terpisah, mixer &amp; filter warna</div>
+      </div>
+      <button class="btn-xs accent" onclick="addVideo()">+ Video</button>
+    </div>
+    <div id="videoList"></div>
+  </div>
+
+  <!-- Overlay Gambar (only shown when >=1) -->
+  <div id="imageCard" class="card" style="display:none;">
+    <div class="card-head">
+      <div class="card-title">Overlay Gambar</div>
+      <button class="btn-xs accent" onclick="addImage()">+ Gambar</button>
+    </div>
+    <div id="imageList"></div>
+  </div>
+
+  <!-- Overlay Teks (only shown when >=1) -->
+  <div id="textCard" class="card" style="display:none;">
+    <div class="card-head">
+      <div class="card-title">Overlay Teks</div>
+      <button class="btn-xs accent" onclick="addText()">+ Teks</button>
+    </div>
+    <div id="textList"></div>
+  </div>
+
+  <!-- Audio Mandiri BG (only shown when >=1) -->
+  <div id="audioCard" class="card" style="display:none;">
+    <div class="card-head">
+      <div class="card-title">Audio Mandiri (BG Musik)</div>
+      <button class="btn-xs accent" onclick="addAudio()">+ Audio</button>
+    </div>
+    <div id="audioList"></div>
+  </div>
+
+  <!-- Kualitas Output -->
+  <div class="card">
+    <button class="collapse-btn" style="margin-top:0" onclick="toggleEl('qualityBody')">
+      <span>Pengaturan Kualitas Output <span id="qualitySummary" style="color:var(--accent2);font-weight:500;">• Asli</span></span>
+      <span>▾</span>
+    </button>
+    <div id="qualityBody" class="collapse-body">
+      <div class="grid2">
+        <div>
+          <label class="lbl">Resolusi</label>
+          <select id="qRes" onchange="syncQuality()">
+            <option value="source">Asli (Ikut Input)</option>
+            <option value="360p">360p (Ringan)</option>
+            <option value="480p">480p (SD)</option>
+            <option value="720p">720p (HD)</option>
+            <option value="1080p">1080p (Full HD)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">FPS</label>
+          <select id="qFps" onchange="syncQuality()">
+            <option value="source">Asli (Ikut Input)</option>
+            <option value="24">24 FPS</option>
+            <option value="25">25 FPS</option>
+            <option value="30">30 FPS</option>
+            <option value="60">60 FPS</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Bitrate Video</label>
+          <select id="qBitrate" onchange="syncQuality()">
+            <option value="source">Asli (Otomatis)</option>
+            <option value="1200k">1200 kbps (Rendah)</option>
+            <option value="2500k">2500 kbps (Sedang)</option>
+            <option value="4500k">4500 kbps (Tinggi)</option>
+            <option value="6500k">6500 kbps (Maksimal)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Preset Encoder</label>
+          <select id="qPreset" onchange="syncQuality()">
+            <option value="ultrafast">Ultrafast (Paling Ringan)</option>
+            <option value="superfast">Superfast</option>
+            <option value="veryfast" selected>Veryfast (Seimbang)</option>
+            <option value="faster">Faster</option>
+            <option value="fast">Fast (Tajam)</option>
+          </select>
+        </div>
+      </div>
+      <label class="lbl">Bitrate Audio</label>
+      <select id="qAudioBitrate" onchange="syncQuality()">
+        <option value="source">Asli (Ikut Input)</option>
+        <option value="96k">96 kbps</option>
+        <option value="128k">128 kbps (Standar)</option>
+        <option value="192k">192 kbps (Jernih)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Mesin FFmpeg, Reconnect & Watchdog -->
+  <div class="card">
+    <button class="collapse-btn" style="margin-top:0" onclick="toggleEl('engineBody')">
+      <span>Mesin FFmpeg, Reconnect &amp; Watchdog</span>
+      <span>▾</span>
+    </button>
+    <div id="engineBody" class="collapse-body">
+      <label class="lbl">Mesin FFmpeg Runner</label>
+      <select id="ffEngine" onchange="syncEngine()">
+        <option value="btbn_9.1" selected>FFmpeg 9.1 Static Build GPL (BtbN — Tercepat)</option>
+        <option value="btbn_7.1">FFmpeg 7.1 LTS Static Build GPL (BtbN)</option>
+        <option value="btbn_master">FFmpeg Master Terbaru GPL (BtbN)</option>
+        <option value="ppa">PPA Custom (Otomatis fallback ke BtbN jika gagal)</option>
+      </select>
+      <div id="ppaRow" style="display:none;">
+        <label class="lbl">Nama PPA</label>
+        <input id="ppaName" placeholder="ppa:ubuntuhandbook1/ffmpeg9" value="ppa:ubuntuhandbook1/ffmpeg9" oninput="syncEngine()">
+      </div>
+      <div class="switch-row">
+        <div>
+          <div style="font-weight:700;font-size:12px;">Auto-Reconnect &amp; Watchdog</div>
+          <div class="hint" style="margin:0;">Sambung ulang otomatis + deteksi freeze 35 detik</div>
+        </div>
+        <div id="wdToggle" class="toggle on" onclick="toggleWatchdog()"></div>
+      </div>
+      <div class="grid2" style="margin-top:6px;">
+        <div>
+          <label class="lbl">Maksimal Retry (0 = ∞)</label>
+          <input type="number" id="wdMaxRetry" value="5" min="0" max="99" oninput="syncEngine()">
+        </div>
+        <div>
+          <label class="lbl">Jeda Retry (detik)</label>
+          <input type="number" id="wdDelay" value="5" min="2" max="60" oninput="syncEngine()">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-Stream Universal -->
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Tujuan Streaming (Universal)</div>
+        <div class="card-sub">Multi-stream 1x encode (Tee onfail=ignore) • terenkripsi AES-256</div>
+      </div>
+      <button class="btn-xs accent" onclick="addTarget()">+ Tujuan</button>
+    </div>
+    <div id="targetList"></div>
+  </div>
+
+  <div class="card" style="padding:9px 10px;">
+    <label class="lbl" style="margin-top:0;">Nama Sesi Live (Opsional — untuk Multi-Action Paralel)</label>
+    <input id="sessionNameInput" placeholder="Kosong = otomatis (Live #1, Live #2...)">
+    <div class="hint">Setiap klik Go Live membuat Action baru (4 vCPU sendiri) tanpa menimpa live lain yang sedang berjalan.</div>
+  </div>
+
+  <button id="btnGoLive" class="btn-primary" onclick="startLive()">▶ GO LIVE (ACTION BARU)</button>
+</div>
+
+<!-- ==================== SLIDE 2: EKSTRAKTOR ==================== -->
+<div id="page-extractor" class="page">
+  <div class="card">
+    <div class="card-title">Web Sniffer Universal (ala FetchV)</div>
+    <div class="card-sub" style="margin-bottom:8px;">Buka situs apapun, putar videonya, lalu tekan Selesai untuk mengambil link `.m3u8`, `.mpd`, `.mp4`, audio &amp; header lengkap.</div>
+    <div class="row">
+      <input id="sniffUrl" class="grow" placeholder="Masukkan URL halaman web...">
+      <button class="btn-sec" onclick="launchSniffer()">Buka</button>
+    </div>
+    <div class="row" style="margin-top:6px;justify-content:space-between;">
+      <span id="sniffCount" class="hint" style="margin:0;">Belum ada link tersadap.</span>
+      <button class="btn-xs" onclick="clearSniffed()">Bersihkan</button>
+    </div>
+    <div id="sniffResults"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Bedah Manifest (.m3u8 / .mpd)</div>
+    <div class="card-sub" style="margin-bottom:8px;">Pisahkan varian resolusi dan cek status Live atau VOD secara langsung (bebas CORS).</div>
+    <div class="row">
+      <input id="manifestUrl" class="grow" placeholder="Tempel link .m3u8 atau .mpd...">
+      <button class="btn-sec" onclick="parseManifest()">Bedah</button>
+    </div>
+    <div id="manifestOut" style="margin-top:8px;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Cloud Link Converter (Offline)</div>
+    <div class="card-sub" style="margin-bottom:8px;">Ubah link Google Drive, GitHub Blob, atau Dropbox menjadi link langsung siap streaming.</div>
+    <input id="cloudIn" placeholder="Tempel link Google Drive / GitHub / Dropbox...">
+    <div class="row" style="margin-top:6px;">
+      <button class="btn-sec grow" onclick="convertCloud()">Konversi</button>
+      <button class="btn-xs accent" onclick="sendCloudToPrimary()">Ke Video Utama</button>
+    </div>
+    <input id="cloudOut" readonly placeholder="Hasil link langsung..." style="margin-top:6px;color:var(--accent2);">
+  </div>
+</div>
+
+<!-- ==================== SLIDE 3: PROSES ==================== -->
+<div id="page-process" class="page">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Daftar Sesi Live (Multi-Action Paralel)</div>
+        <div class="card-sub">Ketuk sesi untuk memantau, ganti sumber, atau stop secara terpisah</div>
+      </div>
+      <div class="row">
+        <button class="btn-xs accent" onclick="refreshAllSessions()">Segarkan</button>
+        <button class="btn-xs danger" onclick="clearFinishedSessions()">Bersihkan</button>
+      </div>
+    </div>
+    <div id="sessionList"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="card-title" id="selSessionTitle">Detail Sesi Terpilih</div>
+        <div class="card-sub">0 KB saat aplikasi ditutup • status ringkas ~1 KB per cek</div>
+      </div>
+      <button class="btn-xs accent" onclick="refreshProcessStatus()">Cek Sesi</button>
+    </div>
+    <div id="procStatusBox" class="status-box">Belum ada sesi siaran aktif.</div>
+    <div class="row" style="margin-top:8px;">
+      <button class="btn-sec grow" onclick="loadSelectedSessionToStudio()">✎ Muat ke Studio</button>
+      <button class="btn-danger" style="flex:1.2" onclick="stopSelectedSession()">■ STOP SESI INI</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" id="swapCardTitle">Ganti Sumber Live (Restart Cepat)</div>
+    <div class="card-sub" style="margin-bottom:8px;">Hanya mengubah sesi terpilih tanpa mengganggu Action live lain (buffering singkat 4–8 detik, link baru divalidasi dulu oleh Watchdog).</div>
+    <label class="lbl">Link Video Utama Pengganti</label>
+    <input id="swapUrl" placeholder="Tempel link video baru...">
+    <label class="lbl">Link Audio Terpisah Pengganti (Opsional)</label>
+    <input id="swapAudioUrl" placeholder="Kosongkan jika mengikuti audio video">
+    <label class="lbl">Mode Video Pengganti</label>
+    <select id="swapMode">
+      <option value="auto">Otomatis</option>
+      <option value="live">Live</option>
+      <option value="vod">Upload (VOD)</option>
+    </select>
+    <button class="btn-primary" style="margin-top:9px;padding:10px;font-size:13px;" onclick="hotSwapPrimary()">⚡ Ganti Video Utama Sesi Ini</button>
+    <button class="btn-sec" style="width:100%;margin-top:6px;" onclick="hotSwapFullStudio()">🔄 Terapkan Kanvas Studio ke Sesi Ini</button>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 4: AKUN ==================== -->
+<div id="page-account" class="page">
+  <div class="card">
+    <div class="card-title">Pengaturan Akun GitHub &amp; Keamanan</div>
+    <div class="card-sub" style="margin-bottom:8px;">Data disimpan lokal di HP. Stream Key &amp; link dienkripsi AES-256-GCM sebelum dikirim ke repo publik.</div>
+    <label class="lbl">GitHub Username</label>
+    <input id="accUser" placeholder="Username GitHub">
+    <label class="lbl">Nama Repository Publik</label>
+    <input id="accRepo" placeholder="Nama repo (contoh: HasProject)">
+    <label class="lbl">GitHub Personal Access Token (PAT: repo, workflow, gist)</label>
+    <input id="accPat" type="password" placeholder="ghp_...">
+    <label class="lbl">Password Enkripsi (APP_SECRET — samakan dengan GitHub Secrets)</label>
+    <input id="accSecret" type="password" placeholder="Password enkripsi bebas">
+    <div class="row" style="margin-top:10px;">
+      <button class="btn-primary" style="padding:10px;font-size:13px;" onclick="saveAccount()">Simpan Akun</button>
+    </div>
+    <div class="row" style="margin-top:7px;">
+      <button class="btn-sec grow" onclick="testGitHubConnection()">Tes Koneksi Repo</button>
+      <button class="btn-xs danger" onclick="clearAccount()">Hapus Akun</button>
+    </div>
+    <div id="accTestOut" class="hint" style="margin-top:6px;"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<nav class="nav">
+  <button id="nav-studio" class="active" onclick="switchTab('studio')"><span class="ni">🖥️</span>Studio</button>
+  <button id="nav-extractor" onclick="switchTab('extractor')"><span class="ni">🔍</span>Ekstraktor</button>
+  <button id="nav-process" onclick="switchTab('process')"><span class="ni">⚡</span>Proses</button>
+  <button id="nav-account" onclick="switchTab('account')"><span class="ni">👤</span>Akun</button>
+</nav>
+
+<script>
+// ============================================================================
+// NATIVE BRIDGE PROMISE WRAPPER (Zero-CORS, AES-256-GCM, 1-Frame Probe, Sniffer)
+// ============================================================================
+const __cbs = {};
+let __cbSeq = 1;
+window.__hasNativeCb = function(id, payloadJson){
+  const fn = __cbs[id];
+  if(fn){ delete __cbs[id]; try{ fn(JSON.parse(payloadJson)); }catch(e){ fn({ok:false,error:String(e)}); } }
+};
+function hasNative(){ return typeof window.HasNative !== 'undefined' && window.HasNative.isNative(); }
+
+function nativeHttp(method, url, headers={}, body=''){
+  if(hasNative()){
+    return new Promise(resolve => {
+      const id = 'cb_' + (__cbSeq++);
+      __cbs[id] = resolve;
+      window.HasNative.httpRequestAsync(id, method, url, JSON.stringify(headers||{}), body||'');
+    });
+  }
+  return fetch(url, {method, headers, body: (method==='GET'||method==='HEAD')?undefined:body})
+    .then(async r => ({ok:r.ok, status:r.status, text:await r.text()}))
+    .catch(e => ({ok:false, status:0, error:String(e)}));
+}
+
+function nativeProbe(url, headers={}){
+  if(hasNative()){
+    return new Promise(resolve => {
+      const id = 'cb_' + (__cbSeq++);
+      __cbs[id] = resolve;
+      window.HasNative.probeMediaAsync(id, url, JSON.stringify(headers||{}));
+    });
+  }
+  return Promise.resolve({ok:false, error:'Gunakan APK HasProject untuk Cek & 1 Frame bebas CORS.'});
+}
+
+async function encryptPayload(obj, secret){
+  const plain = JSON.stringify(obj);
+  if(hasNative()){
+    const out = window.HasNative.encryptAesGcm(plain, secret);
+    if(out.startsWith('ERR:')) throw new Error(out.slice(4));
+    return out;
+  }
+  // WebCrypto fallback (identical format: 0x01 || salt16 || iv12 || ct+tag)
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const km = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:100000, hash:'SHA-256'}, km, {name:'AES-GCM', length:256}, false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(plain)));
+  const buf = new Uint8Array(1 + 16 + 12 + ct.length);
+  buf[0] = 1; buf.set(salt, 1); buf.set(iv, 17); buf.set(ct, 29);
+  let bin = ''; for(let i=0;i<buf.length;i++) bin += String.fromCharCode(buf[i]);
+  return btoa(bin);
+}
+
+function storeSave(k, v){
+  try{ localStorage.setItem(k, v); }catch(e){}
+  if(hasNative()){ try{ window.HasNative.savePref(k, v); }catch(e){} }
+}
+function storeLoad(k){
+  let v = '';
+  if(hasNative()){ try{ v = window.HasNative.loadPref(k) || ''; }catch(e){} }
+  if(!v){ try{ v = localStorage.getItem(k) || ''; }catch(e){} }
+  return v;
+}
+
+// ============================================================================
+// APP STATE (100% CLEAN DEFAULTS — ZERO DUMMY DATA)
+// ============================================================================
+let idSeq = 2;
+const state = {
+  canvas: { bgMode:'direct', ratio:'source', customW:16, customH:9, srcW:1280, srcH:720 },
+  videos: [{
+    id:'v1', name:'Video Utama', primary:true, url:'', audioUrl:'', mode:'auto', loop:true,
+    rect:{x:0,y:0,w:100,h:100}, zIndex:10, locked:false, frame:'', probedW:0, probedH:0,
+    audio:{volume:100, delayMs:0, mute:false, normalize:false, fadeIn:0, fadeOut:0},
+    visual:{enabled:false, opacity:100, brightness:0, contrast:100, saturation:100, gamma:100, hue:0, blur:0},
+    headers:{referer:'', userAgent:'', cookie:''}
+  }],
+  images: [],
+  texts: [],
+  audios: [],
+  quality: { resolution:'source', fps:'source', bitrate:'source', preset:'veryfast', audioBitrate:'source' },
+  engine: { ffmpeg:'btbn_9.1', ppaName:'ppa:ubuntuhandbook1/ffmpeg9' },
+  watchdog: { reconnect:true, maxRetries:5, retryDelay:5 },
+  targets: [{ id:'t1', url:'', key:'' }],
+  selectedId: 'v1',
+  sessions: [],
+  activeSessionGistId: '',
+  account: { user:'', repo:'', pat:'', secret:'' },
+  dataKB: 0
+};
+
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(window.__tt);
+  window.__tt = setTimeout(()=>{ el.style.display='none'; }, 2600);
+}
+
+function addNetKB(bytes){
+  state.dataKB += Math.max(0.1, bytes/1024);
+  document.getElementById('netBadge').textContent = `Offline • ${state.dataKB.toFixed(1)} KB`;
+}
+
+function switchTab(tab){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+tab).classList.add('active');
+  document.getElementById('nav-'+tab).classList.add('active');
+  if(tab==='extractor' && hasNative()) renderSniffedList(JSON.parse(window.HasNative.getSniffedLinks()||'[]'));
+  if(tab==='process') renderSessionList();
+}
+
+function toggleEl(id){ document.getElementById(id).classList.toggle('open'); }
+function toggleTelemetry(){
+  const d = document.getElementById('telDetail');
+  d.classList.toggle('open');
+  document.getElementById('telArrow').textContent = d.classList.contains('open') ? '▴' : '▾';
+}
+
+// ============================================================================
+// LAYER LOOKUP & PERSISTENT-DOM 60FPS TOUCH CANVAS
+// ============================================================================
+function getAllVisualLayers(){
+  return [
+    ...state.videos.map(v => ({kind:'video', obj:v})),
+    ...state.images.map(i => ({kind:'image', obj:i})),
+    ...state.texts.map(t => ({kind:'text', obj:t}))
+  ];
+}
+function findLayer(id){ return getAllVisualLayers().find(x => x.obj.id === id); }
+
+const domLayers = {};
+let rafPending = false;
+
+function scheduleCanvasSync(){
+  if(rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(()=>{ rafPending = false; syncCanvasDOM(); });
+}
+
+function updateStageAspect(){
+  const st = document.getElementById('stage');
+  st.classList.toggle('bg-black', state.canvas.bgMode === 'black');
+  let ar = (state.canvas.srcW || 16) / (state.canvas.srcH || 9);
+  const r = state.canvas.ratio;
+  if(r==='16:9') ar=16/9;
+  else if(r==='9:16') ar=9/16;
+  else if(r==='1:1') ar=1;
+  else if(r==='4:5') ar=4/5;
+  else if(r==='4:3') ar=4/3;
+  else if(r==='custom') ar = Math.max(0.25, Math.min(4, (state.canvas.customW||16)/(state.canvas.customH||9)));
+  st.style.aspectRatio = String(ar);
+  st.style.width = ar < 1 ? Math.min(100, Math.round(ar * 85)) + '%' : '100%';
+}
+
+function buildCssFilter(vis){
+  if(!vis || !vis.enabled) return {filter:'none', opacity:1};
+  const b = 1 + (Number(vis.brightness||0)/100);
+  const c = Number(vis.contrast||100)/100;
+  const s = Number(vis.saturation||100)/100;
+  const h = Number(vis.hue||0);
+  const bl = Number(vis.blur||0);
+  return {
+    filter: `brightness(${b}) contrast(${c}) saturate(${s}) hue-rotate(${h}deg) blur(${bl*0.4}px)`,
+    opacity: Math.max(0.05, Number(vis.opacity||100)/100)
+  };
+}
+
+function syncCanvasDOM(){
+  updateStageAspect();
+  const stage = document.getElementById('stage');
+  const layers = getAllVisualLayers();
+  const activeIds = new Set(layers.map(l => l.obj.id));
+
+  Object.keys(domLayers).forEach(id => {
+    if(!activeIds.has(id)){ domLayers[id].remove(); delete domLayers[id]; }
+  });
+
+  layers.forEach(({kind, obj}) => {
+    let el = domLayers[obj.id];
+    if(!el){
+      el = document.createElement('div');
+      el.className = 'layer-el';
+      el.dataset.id = obj.id;
+      el.innerHTML = `<div class="layer-inner"><span class="layer-tag"></span><div class="layer-body" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div></div>`
+        + `<div class="handle h-nw" data-h="nw"></div><div class="handle h-ne" data-h="ne"></div><div class="handle h-sw" data-h="sw"></div><div class="handle h-se" data-h="se"></div>`;
+      attachLayerPointers(el, obj.id);
+      stage.appendChild(el);
+      domLayers[obj.id] = el;
+    }
+    el.style.left = obj.rect.x + '%';
+    el.style.top = obj.rect.y + '%';
+    el.style.width = obj.rect.w + '%';
+    el.style.height = obj.rect.h + '%';
+    el.style.zIndex = String(obj.zIndex || 10);
+    el.classList.toggle('selected', state.selectedId === obj.id);
+    el.classList.toggle('locked', !!obj.locked);
+
+    el.querySelector('.layer-tag').textContent = obj.name;
+    const body = el.querySelector('.layer-body');
+    if(kind === 'video'){
+      const f = buildCssFilter(obj.visual);
+      body.style.filter = f.filter;
+      body.style.opacity = String(f.opacity);
+      if(obj.frame){
+        if(!body.dataset.hasFrame || body.dataset.frameSrc !== obj.frame){
+          body.innerHTML = `<img src="${obj.frame}">`;
+          body.dataset.hasFrame = '1'; body.dataset.frameSrc = obj.frame;
+        }
+      } else if(body.dataset.hasFrame !== '0'){
+        body.innerHTML = `<div class="layer-empty">${obj.url ? 'Link siap' : 'Menunggu link'}</div>`;
+        body.dataset.hasFrame = '0';
+      }
+    } else if(kind === 'image'){
+      body.style.opacity = String(Math.max(0.05, Number(obj.opacity||100)/100));
+      if(obj.url){
+        if(body.dataset.imgUrl !== obj.url){
+          body.innerHTML = `<img src="${obj.url}" onerror="this.outerHTML='<div class=layer-empty>Preview gagal</div>'">`;
+          body.dataset.imgUrl = obj.url;
+        }
+      } else {
+        body.innerHTML = `<div class="layer-empty">URL kosong</div>`;
+        body.dataset.imgUrl = '';
+      }
+    } else if(kind === 'text'){
+      const txt = obj.sourceType === 'cloud' ? (obj.url ? '[Cloud .txt]' : 'Link .txt kosong') : (obj.content || 'Teks kosong');
+      body.innerHTML = `<div class="layer-txt-preview" style="color:${obj.color||'#fff'};background:${obj.box?'rgba(0,0,0,.55)':'transparent'};font-size:${Math.max(10, Math.min(22, (obj.fontSize||28)*0.45))}px;">${escapeHtml(txt)}</div>`;
+    }
+  });
+  updateInspector();
+}
+
+function escapeHtml(s){ return String(s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// Multi-touch 60fps Drag, Corner Resize & 2-Finger Pinch-to-Zoom
+const ptrs = new Map();
+let gesture = null;
+
+function attachLayerPointers(el, id){
+  el.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    state.selectedId = id;
+    const found = findLayer(id);
+    if(!found) return;
+    el.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+
+    if(found.obj.locked){ scheduleCanvasSync(); return; }
+    const stageRect = document.getElementById('stage').getBoundingClientRect();
+    const handle = e.target.dataset ? e.target.dataset.h : '';
+
+    if(ptrs.size === 2){
+      const [p1, p2] = Array.from(ptrs.values());
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+      gesture = {
+        type:'pinch', id, stageRect,
+        startDist: dist,
+        startMid: {x:(p1.x+p2.x)/2, y:(p1.y+p2.y)/2},
+        startRect: {...found.obj.rect}
+      };
+    } else if(handle){
+      gesture = { type:'resize', handle, id, stageRect, startX:e.clientX, startY:e.clientY, startRect:{...found.obj.rect} };
+    } else {
+      gesture = { type:'drag', id, stageRect, startX:e.clientX, startY:e.clientY, startRect:{...found.obj.rect} };
+    }
+    scheduleCanvasSync();
+  });
+
+  el.addEventListener('pointermove', e => {
+    if(!ptrs.has(e.pointerId) || !gesture || gesture.id !== id) return;
+    ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    const found = findLayer(id);
+    if(!found || found.obj.locked) return;
+    const r = found.obj.rect;
+    const sr = gesture.stageRect;
+    const snapV = document.getElementById('snapV');
+    const snapH = document.getElementById('snapH');
+    snapV.style.display = 'none'; snapH.style.display = 'none';
+
+    if(gesture.type === 'pinch' && ptrs.size >= 2){
+      const [p1, p2] = Array.from(ptrs.values());
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+      const scale = Math.max(0.25, Math.min(3.0, dist / gesture.startDist));
+      const mid = {x:(p1.x+p2.x)/2, y:(p1.y+p2.y)/2};
+      const dxPct = ((mid.x - gesture.startMid.x) / sr.width) * 100;
+      const dyPct = ((mid.y - gesture.startMid.y) / sr.height) * 100;
+      const nw = Math.max(8, Math.min(100, gesture.startRect.w * scale));
+      const nh = Math.max(6, Math.min(100, gesture.startRect.h * scale));
+      const cx = gesture.startRect.x + gesture.startRect.w/2 + dxPct;
+      const cy = gesture.startRect.y + gesture.startRect.h/2 + dyPct;
+      r.w = Math.round(nw*10)/10; r.h = Math.round(nh*10)/10;
+      r.x = Math.round(Math.max(-20, Math.min(95, cx - r.w/2))*10)/10;
+      r.y = Math.round(Math.max(-20, Math.min(95, cy - r.h/2))*10)/10;
+    } else if(gesture.type === 'drag'){
+      const dx = ((e.clientX - gesture.startX) / sr.width) * 100;
+      const dy = ((e.clientY - gesture.startY) / sr.height) * 100;
+      let nx = gesture.startRect.x + dx;
+      let ny = gesture.startRect.y + dy;
+      if(Math.abs((nx + r.w/2) - 50) < 2.2){ nx = 50 - r.w/2; snapV.style.display='block'; }
+      if(Math.abs((ny + r.h/2) - 50) < 2.2){ ny = 50 - r.h/2; snapH.style.display='block'; }
+      r.x = Math.round(Math.max(-30, Math.min(95, nx))*10)/10;
+      r.y = Math.round(Math.max(-30, Math.min(95, ny))*10)/10;
+    } else if(gesture.type === 'resize'){
+      const dx = ((e.clientX - gesture.startX) / sr.width) * 100;
+      const dy = ((e.clientY - gesture.startY) / sr.height) * 100;
+      const s = gesture.startRect;
+      let nx=s.x, ny=s.y, nw=s.w, nh=s.h;
+      if(gesture.handle.includes('e')) nw = Math.max(8, Math.min(100 - nx, s.w + dx));
+      if(gesture.handle.includes('s')) nh = Math.max(6, Math.min(100 - ny, s.h + dy));
+      if(gesture.handle.includes('w')){ nw = Math.max(8, s.w - dx); nx = s.x + (s.w - nw); }
+      if(gesture.handle.includes('n')){ nh = Math.max(6, s.h - dy); ny = s.y + (s.h - nh); }
+      r.x = Math.round(nx*10)/10; r.y = Math.round(ny*10)/10;
+      r.w = Math.round(nw*10)/10; r.h = Math.round(nh*10)/10;
+    }
+    scheduleCanvasSync();
+    recalcTelemetry();
+  });
+
+  const endPtr = e => {
+    ptrs.delete(e.pointerId);
+    if(ptrs.size === 0){
+      gesture = null;
+      document.getElementById('snapV').style.display = 'none';
+      document.getElementById('snapH').style.display = 'none';
+    }
+  };
+  el.addEventListener('pointerup', endPtr);
+  el.addEventListener('pointercancel', endPtr);
+}
+
+function updateInspector(){
+  const found = findLayer(state.selectedId) || {kind:'video', obj:state.videos[0]};
+  const o = found.obj;
+  document.getElementById('inspName').textContent = o.name;
+  document.getElementById('inspCoords').textContent = `X:${Math.round(o.rect.x)}% Y:${Math.round(o.rect.y)}% W:${Math.round(o.rect.w)}% H:${Math.round(o.rect.h)}%`;
+  document.getElementById('btnLock').textContent = o.locked ? 'Buka Kunci' : 'Kunci';
+  document.getElementById('btnDelLayer').disabled = !!o.primary;
+}
+
+function setBgMode(m){
+  state.canvas.bgMode = m;
+  document.getElementById('bgDirectBtn').classList.toggle('active', m==='direct');
+  document.getElementById('bgBlackBtn').classList.toggle('active', m==='black');
+  scheduleCanvasSync(); recalcTelemetry();
+}
+function setCanvasRatio(v){
+  state.canvas.ratio = v;
+  document.getElementById('customRatioRow').style.display = v==='custom' ? 'grid' : 'none';
+  scheduleCanvasSync(); recalcTelemetry();
+}
+function updateCustomRatio(){
+  state.canvas.customW = Number(document.getElementById('customW').value)||16;
+  state.canvas.customH = Number(document.getElementById('customH').value)||9;
+  scheduleCanvasSync();
+}
+function toggleLockSelected(){ const f=findLayer(state.selectedId); if(f){ f.obj.locked=!f.obj.locked; scheduleCanvasSync(); } }
+function centerSelected(){ const f=findLayer(state.selectedId); if(f && !f.obj.locked){ f.obj.rect.x=Math.round((100-f.obj.rect.w)/2); f.obj.rect.y=Math.round((100-f.obj.rect.h)/2); scheduleCanvasSync(); recalcTelemetry(); } }
+function fitSelected(){ const f=findLayer(state.selectedId); if(f && !f.obj.locked){ f.obj.rect={x:0,y:0,w:100,h:100}; scheduleCanvasSync(); recalcTelemetry(); } }
+function resetSelected(){
+  const f=findLayer(state.selectedId); if(!f) return;
+  f.obj.locked = false;
+  if(f.obj.primary){ f.obj.rect={x:0,y:0,w:100,h:100}; state.canvas.ratio='source'; document.getElementById('ratioSelect').value='source'; }
+  else if(f.kind==='video'){ f.obj.rect={x:62,y:6,w:34,h:34}; }
+  else if(f.kind==='image'){ f.obj.rect={x:68,y:6,w:26,h:16}; }
+  else { f.obj.rect={x:5,y:82,w:90,h:12}; }
+  scheduleCanvasSync(); recalcTelemetry(); toast('Posisi & rasio direset');
+}
+function zMoveSelected(delta){
+  const f=findLayer(state.selectedId); if(!f) return;
+  f.obj.zIndex = Math.max(1, (f.obj.zIndex||10) + delta*2);
+  scheduleCanvasSync();
+}
+function deleteSelectedLayer(){
+  const f=findLayer(state.selectedId); if(!f || f.obj.primary) return;
+  const name = f.obj.name;
+  if(f.kind==='video') state.videos = state.videos.filter(x=>x.id!==f.obj.id);
+  else if(f.kind==='image') state.images = state.images.filter(x=>x.id!==f.obj.id);
+  else if(f.kind==='text') state.texts = state.texts.filter(x=>x.id!==f.obj.id);
+  state.selectedId = 'v1';
+  renderAllLists(); scheduleCanvasSync(); recalcTelemetry(); toast(`"${name}" dihapus`);
+}
+
+// ============================================================================
+// ADD / RENDER VIDEOS, IMAGES, TEXTS, BG AUDIOS, TARGETS
+// ============================================================================
+function addVideo(){
+  const n = state.videos.length + 1;
+  const id = 'v' + (idSeq++);
+  state.videos.push({
+    id, name:`Video ${n}`, primary:false, url:'', audioUrl:'', mode:'auto', loop:true,
+    rect:{x:60,y:6,w:35,h:35}, zIndex:15+n, locked:false, frame:'', probedW:0, probedH:0,
+    audio:{volume:100, delayMs:0, mute:false, normalize:false, fadeIn:0, fadeOut:0},
+    visual:{enabled:false, opacity:100, brightness:0, contrast:100, saturation:100, gamma:100, hue:0, blur:0},
+    headers:{referer:'', userAgent:'', cookie:''}
+  });
+  state.selectedId = id;
+  renderAllLists(); scheduleCanvasSync(); recalcTelemetry(); toast(`Video ${n} ditambahkan`);
+}
+function addImage(){
+  const n = state.images.length + 1;
+  const id = 'i' + (idSeq++);
+  state.images.push({ id, name:`Gambar ${n}`, url:'', rect:{x:68,y:6,w:26,h:16}, zIndex:30+n, locked:false, opacity:100 });
+  state.selectedId = id;
+  renderAllLists(); scheduleCanvasSync(); recalcTelemetry(); toast(`Gambar ${n} ditambahkan`);
+}
+function addText(){
+  const n = state.texts.length + 1;
+  const id = 't' + (idSeq++);
+  state.texts.push({ id, name:`Teks ${n}`, sourceType:'static', content:'', url:'', rect:{x:5,y:82,w:90,h:12}, zIndex:50+n, locked:false, fontSize:28, color:'#ffffff', running:false, speed:90, box:false });
+  state.selectedId = id;
+  renderAllLists(); scheduleCanvasSync(); recalcTelemetry(); toast(`Teks ${n} ditambahkan`);
+}
+function addAudio(){
+  const n = state.audios.length + 1;
+  const id = 'a' + (idSeq++);
+  state.audios.push({ id, name:`Audio BG ${n}`, url:'', mode:'auto', loop:true, volume:40, delayMs:0, mute:false, normalize:false, fadeIn:0, fadeOut:0 });
+  renderAllLists(); recalcTelemetry(); toast(`Audio BG ${n} ditambahkan`);
+}
+function addTarget(){
+  state.targets.push({ id:'rt'+(idSeq++), url:'', key:'' });
+  renderTargets(); recalcTelemetry();
+}
+
+function renderAllLists(){
+  renderVideos(); renderImages(); renderTexts(); renderAudios(); renderTargets();
+}
+
+function renderVideos(){
+  const box = document.getElementById('videoList');
+  box.innerHTML = state.videos.map((v, idx) => `
+    <div class="item-box ${state.selectedId===v.id?'active-item':''}">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <strong style="color:var(--accent2)">● ${escapeHtml(v.name)}</strong>
+        <div class="row">
+          <span class="pill" id="vstat_${v.id}">${v.probedW?`${v.probedW}x${v.probedH}`:(v.url?'Link terisi':'Menunggu link')}</span>
+          ${!v.primary?`<button class="btn-xs danger" onclick="removeItem('video','${v.id}')">✕</button>`:''}
+        </div>
+      </div>
+      <div class="row">
+        <input class="grow" placeholder="Link Sumber Video (MP4, M3U8, MPD, YouTube...)" value="${escapeHtml(v.url)}" oninput="setVid('${v.id}','url',this.value)">
+        <button class="btn-xs accent" onclick="probeVideo('${v.id}')">Cek &amp; 1 Frame</button>
+      </div>
+      <input style="margin-top:6px;" placeholder="Link Audio Terpisah (Opsional — kosong = audio bawaan video)" value="${escapeHtml(v.audioUrl)}" oninput="setVid('${v.id}','audioUrl',this.value)">
+      <div class="seg" style="margin-top:7px;width:100%;">
+        <button style="flex:1" class="${v.mode==='auto'?'active':''}" onclick="setVidMode('${v.id}','auto')">Otomatis</button>
+        <button style="flex:1" class="${v.mode==='live'?'active':''}" onclick="setVidMode('${v.id}','live')">Live</button>
+        <button style="flex:1" class="${v.mode==='vod'?'active':''}" onclick="setVidMode('${v.id}','vod')">Upload (VOD)</button>
+      </div>
+      <label class="check-row ${v.mode==='live'?'disabled':''}">
+        <input type="checkbox" ${v.loop?'checked':''} ${v.mode==='live'?'disabled':''} onchange="setVid('${v.id}','loop',this.checked)">
+        <span>${v.mode==='live'?'Loop nonaktif otomatis pada mode Live':(v.mode==='auto'?'Loop otomatis jika terdeteksi VOD':'Putar berulang (Loop -stream_loop -1)')}</span>
+      </label>
+
+      <button class="collapse-btn" onclick="toggleEl('amix_${v.id}')">
+        <span>Pengaturan Audio Video (Vol ${v.audio.mute?'Mute':v.audio.volume+'%'})</span><span>▾</span>
+      </button>
+      <div id="amix_${v.id}" class="collapse-body">
+        <div class="slider-row">
+          <div class="slider-top"><span>Volume</span><span id="vlbl_${v.id}">${v.audio.volume}%</span></div>
+          <input type="range" min="0" max="200" value="${v.audio.volume}" oninput="setVidAudio('${v.id}','volume',Number(this.value));document.getElementById('vlbl_${v.id}').textContent=this.value+'%'">
+        </div>
+        <div class="grid2" style="margin-top:6px;">
+          <div><label class="lbl">Delay / Sync (ms)</label><input type="number" value="${v.audio.delayMs}" min="0" max="10000" oninput="setVidAudio('${v.id}','delayMs',Number(this.value))"></div>
+          <div><label class="lbl">Fade In (detik)</label><input type="number" value="${v.audio.fadeIn}" min="0" max="30" step="0.5" oninput="setVidAudio('${v.id}','fadeIn',Number(this.value))"></div>
+        </div>
+        <div class="grid2" style="margin-top:6px;">
+          <label class="check-row" style="margin-top:0;"><input type="checkbox" ${v.audio.mute?'checked':''} onchange="setVidAudio('${v.id}','mute',this.checked)"><span>Mute Audio</span></label>
+          <label class="check-row" style="margin-top:0;"><input type="checkbox" ${v.audio.normalize?'checked':''} onchange="setVidAudio('${v.id}','normalize',this.checked)"><span>Normalisasi</span></label>
+        </div>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <div style="font-weight:700;font-size:12px;">Penyesuaian Visual / Warna</div>
+          <div class="hint" style="margin:0;">${v.visual.enabled?'Aktif — filter warna berjalan di kanvas &amp; FFmpeg':'Nonaktif — ikuti tampilan video asli (0% beban filter)'}</div>
+        </div>
+        <div class="toggle ${v.visual.enabled?'on':''}" onclick="toggleVidVisual('${v.id}')"></div>
+      </div>
+      ${v.visual.enabled ? `
+      <div class="collapse-body open">
+        ${[['opacity','Opasitas',10,100,'%'],['brightness','Kecerahan',-50,50,''],['contrast','Kontras',50,180,'%'],['saturation','Saturasi',0,200,'%'],['gamma','Gamma',50,180,'%'],['hue','Rona (Hue)',-180,180,'°'],['blur','Blur',0,10,'px']].map(([k,lb,mn,mx,u])=>`
+          <div class="slider-row">
+            <div class="slider-top"><span>${lb}</span><span id="vis_${v.id}_${k}">${v.visual[k]}${u}</span></div>
+            <input type="range" min="${mn}" max="${mx}" value="${v.visual[k]}" oninput="setVidVis('${v.id}','${k}',Number(this.value));document.getElementById('vis_${v.id}_${k}').textContent=this.value+'${u}'">
+          </div>`).join('')}
+      </div>` : ''}
+
+      <button class="collapse-btn" onclick="toggleEl('hdr_${v.id}')">
+        <span>Header HTTP Opsional (Referer / UA / Cookie)</span><span>▾</span>
+      </button>
+      <div id="hdr_${v.id}" class="collapse-body">
+        <label class="lbl">Referer</label><input placeholder="https://..." value="${escapeHtml(v.headers.referer)}" oninput="setVidHdr('${v.id}','referer',this.value)">
+        <label class="lbl">User-Agent</label><input placeholder="Mozilla/5.0..." value="${escapeHtml(v.headers.userAgent)}" oninput="setVidHdr('${v.id}','userAgent',this.value)">
+        <label class="lbl">Cookie</label><input placeholder="Cookie opsional..." value="${escapeHtml(v.headers.cookie)}" oninput="setVidHdr('${v.id}','cookie',this.value)">
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderImages(){
+  document.getElementById('imageCard').style.display = state.images.length ? 'block' : 'none';
+  document.getElementById('imageList').innerHTML = state.images.map(im => `
+    <div class="item-box">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <strong style="color:var(--purple)">${escapeHtml(im.name)}</strong>
+        <button class="btn-xs danger" onclick="removeItem('image','${im.id}')">Hapus</button>
+      </div>
+      <input placeholder="Link Gambar Cloud (PNG/JPG/WebP)..." value="${escapeHtml(im.url)}" oninput="setImg('${im.id}','url',this.value)">
+      <div class="slider-row">
+        <div class="slider-top"><span>Opasitas</span><span>${im.opacity}%</span></div>
+        <input type="range" min="10" max="100" value="${im.opacity}" oninput="setImg('${im.id}','opacity',Number(this.value))">
+      </div>
+      <div class="hint">Jika link gagal diakses (404), layer otomatis transparan tanpa blok hitam.</div>
+    </div>
+  `).join('');
+}
+
+function renderTexts(){
+  document.getElementById('textCard').style.display = state.texts.length ? 'block' : 'none';
+  document.getElementById('textList').innerHTML = state.texts.map(tx => `
+    <div class="item-box">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <strong style="color:var(--amber)">${escapeHtml(tx.name)}</strong>
+        <button class="btn-xs danger" onclick="removeItem('text','${tx.id}')">Hapus</button>
+      </div>
+      <div class="seg" style="width:100%;margin-bottom:6px;">
+        <button style="flex:1" class="${tx.sourceType==='static'?'active':''}" onclick="setTxt('${tx.id}','sourceType','static',true)">Teks Langsung</button>
+        <button style="flex:1" class="${tx.sourceType==='cloud'?'active':''}" onclick="setTxt('${tx.id}','sourceType','cloud',true)">Cloud .txt (Live Reload)</button>
+      </div>
+      ${tx.sourceType==='static'
+        ? `<input placeholder="Ketik tulisan overlay..." value="${escapeHtml(tx.content)}" oninput="setTxt('${tx.id}','content',this.value)">`
+        : `<input placeholder="Link raw .txt (kosong = transparan)..." value="${escapeHtml(tx.url)}" oninput="setTxt('${tx.id}','url',this.value)">`}
+      <div class="grid2" style="margin-top:6px;">
+        <div><label class="lbl">Ukuran Font</label><input type="number" min="12" max="96" value="${tx.fontSize}" oninput="setTxt('${tx.id}','fontSize',Number(this.value))"></div>
+        <div><label class="lbl">Warna Teks</label><input type="color" value="${tx.color}" style="height:34px;padding:2px;" oninput="setTxt('${tx.id}','color',this.value)"></div>
+      </div>
+      <div class="grid2" style="margin-top:6px;">
+        <label class="check-row" style="margin-top:0;"><input type="checkbox" ${tx.running?'checked':''} onchange="setTxt('${tx.id}','running',this.checked)"><span>Teks Berjalan</span></label>
+        <label class="check-row" style="margin-top:0;"><input type="checkbox" ${tx.box?'checked':''} onchange="setTxt('${tx.id}','box',this.checked)"><span>Kotak Latar</span></label>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderAudios(){
+  document.getElementById('audioCard').style.display = state.audios.length ? 'block' : 'none';
+  document.getElementById('audioList').innerHTML = state.audios.map(au => `
+    <div class="item-box">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <strong style="color:var(--green)">${escapeHtml(au.name)}</strong>
+        <button class="btn-xs danger" onclick="removeItem('audio','${au.id}')">Hapus</button>
+      </div>
+      <input placeholder="Link Audio BG (MP3, AAC, M4A, M3U8...)" value="${escapeHtml(au.url)}" oninput="setAud('${au.id}','url',this.value)">
+      <div class="seg" style="width:100%;margin-top:6px;">
+        <button style="flex:1" class="${au.mode==='auto'?'active':''}" onclick="setAud('${au.id}','mode','auto',true)">Otomatis</button>
+        <button style="flex:1" class="${au.mode==='live'?'active':''}" onclick="setAud('${au.id}','mode','live',true)">Live</button>
+        <button style="flex:1" class="${au.mode==='vod'?'active':''}" onclick="setAud('${au.id}','mode','vod',true)">VOD</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Volume BG</span><span>${au.volume}%</span></div>
+        <input type="range" min="0" max="200" value="${au.volume}" oninput="setAud('${au.id}','volume',Number(this.value),true)">
+      </div>
+      <div class="grid2" style="margin-top:6px;">
+        <label class="check-row ${au.mode==='live'?'disabled':''}" style="margin-top:0;"><input type="checkbox" ${au.loop?'checked':''} ${au.mode==='live'?'disabled':''} onchange="setAud('${au.id}','loop',this.checked)"><span>Loop</span></label>
+        <label class="check-row" style="margin-top:0;"><input type="checkbox" ${au.normalize?'checked':''} onchange="setAud('${au.id}','normalize',this.checked)"><span>Normalisasi</span></label>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderTargets(){
+  document.getElementById('targetList').innerHTML = state.targets.map((t, i) => `
+    <div class="item-box" style="margin-top:${i?7:0}px;">
+      <div class="row" style="justify-content:space-between;margin-bottom:5px;">
+        <strong style="font-size:11.5px;">Tujuan #${i+1}</strong>
+        ${state.targets.length>1 ? `<button class="btn-xs danger" onclick="removeTarget('${t.id}')">Hapus</button>` : ''}
+      </div>
+      <input placeholder="Server RTMP / RTMPS (contoh: rtmp://...)" value="${escapeHtml(t.url)}" oninput="setTarget('${t.id}','url',this.value)">
+      <input type="password" style="margin-top:5px;" placeholder="Stream Key (terenkripsi AES-256)" value="${escapeHtml(t.key)}" oninput="setTarget('${t.id}','key',this.value)">
+    </div>
+  `).join('');
+}
+
+function setVid(id,k,val){ const v=state.videos.find(x=>x.id===id); if(v){ v[k]=val; scheduleCanvasSync(); recalcTelemetry(); } }
+function setVidMode(id,m){ const v=state.videos.find(x=>x.id===id); if(v){ v.mode=m; renderVideos(); recalcTelemetry(); } }
+function setVidAudio(id,k,val){ const v=state.videos.find(x=>x.id===id); if(v){ v.audio[k]=val; recalcTelemetry(); } }
+function setVidVis(id,k,val){ const v=state.videos.find(x=>x.id===id); if(v){ v.visual[k]=val; scheduleCanvasSync(); recalcTelemetry(); } }
+function setVidHdr(id,k,val){ const v=state.videos.find(x=>x.id===id); if(v){ v.headers[k]=val; } }
+function toggleVidVisual(id){ const v=state.videos.find(x=>x.id===id); if(v){ v.visual.enabled=!v.visual.enabled; renderVideos(); scheduleCanvasSync(); recalcTelemetry(); } }
+function setImg(id,k,val){ const o=state.images.find(x=>x.id===id); if(o){ o[k]=val; scheduleCanvasSync(); recalcTelemetry(); } }
+function setTxt(id,k,val,rerender){ const o=state.texts.find(x=>x.id===id); if(o){ o[k]=val; if(rerender) renderTexts(); scheduleCanvasSync(); recalcTelemetry(); } }
+function setAud(id,k,val,rerender){ const o=state.audios.find(x=>x.id===id); if(o){ o[k]=val; if(rerender) renderAudios(); recalcTelemetry(); } }
+function setTarget(id,k,val){ const o=state.targets.find(x=>x.id===id); if(o){ o[k]=val; recalcTelemetry(); } }
+function removeTarget(id){ state.targets = state.targets.filter(x=>x.id!==id); renderTargets(); recalcTelemetry(); }
+function removeItem(kind, id){
+  if(kind==='video') state.videos = state.videos.filter(x=>x.id!==id);
+  else if(kind==='image') state.images = state.images.filter(x=>x.id!==id);
+  else if(kind==='text') state.texts = state.texts.filter(x=>x.id!==id);
+  else if(kind==='audio') state.audios = state.audios.filter(x=>x.id!==id);
+  if(state.selectedId===id) state.selectedId='v1';
+  renderAllLists(); scheduleCanvasSync(); recalcTelemetry();
+}
+
+async function probeVideo(id){
+  const v = state.videos.find(x=>x.id===id);
+  if(!v || !v.url.trim()){ toast('Masukkan link video terlebih dahulu'); return; }
+  toast('Mengambil info & 1 frame diam...');
+  const res = await nativeProbe(v.url.trim(), v.headers);
+  addNetKB(45);
+  if(res && res.ok){
+    v.probedW = res.width; v.probedH = res.height;
+    if(res.frame) v.frame = res.frame;
+    if(v.primary && res.width && res.height){
+      state.canvas.srcW = res.width; state.canvas.srcH = res.height;
+    }
+    if(res.isLiveHint && v.mode==='auto') toast(`Terdeteksi Live ${res.width}x${res.height}`);
+    else toast(`Frame & rasio ${res.width}x${res.height} dimuat`);
+    renderVideos(); scheduleCanvasSync(); recalcTelemetry();
+  } else {
+    toast(res && res.error ? res.error : 'Gagal membaca frame (runner GitHub tetap bisa memproses link via yt-dlp)');
+  }
+}
+
+function syncQuality(){
+  state.quality.resolution = document.getElementById('qRes').value;
+  state.quality.fps = document.getElementById('qFps').value;
+  state.quality.bitrate = document.getElementById('qBitrate').value;
+  state.quality.preset = document.getElementById('qPreset').value;
+  state.quality.audioBitrate = document.getElementById('qAudioBitrate').value;
+  document.getElementById('qualitySummary').textContent = `• ${state.quality.resolution==='source'?'Asli':state.quality.resolution} • ${state.quality.fps==='source'?'Asli FPS':state.quality.fps+'fps'}`;
+  recalcTelemetry();
+}
+function syncEngine(){
+  state.engine.ffmpeg = document.getElementById('ffEngine').value;
+  state.engine.ppaName = document.getElementById('ppaName').value.trim();
+  document.getElementById('ppaRow').style.display = state.engine.ffmpeg==='ppa' ? 'block' : 'none';
+  state.watchdog.maxRetries = Math.max(0, Number(document.getElementById('wdMaxRetry').value)||0);
+  state.watchdog.retryDelay = Math.max(2, Number(document.getElementById('wdDelay').value)||5);
+}
+function toggleWatchdog(){
+  state.watchdog.reconnect = !state.watchdog.reconnect;
+  document.getElementById('wdToggle').classList.toggle('on', state.watchdog.reconnect);
+}
+
+// ============================================================================
+// CALIBRATED OFFLINE CPU & RAM ESTIMATOR (PUBLIC RUNNER: 4 vCPU • 16 GB RAM)
+// ============================================================================
+function recalcTelemetry(){
+  const v0 = state.videos[0];
+  const v0Full = Math.abs(v0.rect.x)<0.5 && Math.abs(v0.rect.y)<0.5 && Math.abs(v0.rect.w-100)<0.5 && Math.abs(v0.rect.h-100)<0.5;
+  const anyColor = state.videos.some(v => v.visual.enabled);
+  const needsVEncode = (
+    state.canvas.bgMode === 'black' ||
+    state.videos.length > 1 ||
+    state.images.length > 0 ||
+    state.texts.length > 0 ||
+    !v0Full || anyColor ||
+    state.canvas.ratio !== 'source' ||
+    state.quality.resolution !== 'source' ||
+    state.quality.fps !== 'source' ||
+    state.quality.bitrate !== 'source'
+  );
+  const v0AudioTouched = v0.audio.mute || v0.audio.volume!==100 || v0.audio.delayMs>0 || v0.audio.normalize || v0.audio.fadeIn>0 || !!v0.audioUrl.trim();
+  const needsAEncode = state.audios.length > 0 || state.videos.length > 1 || v0AudioTouched || state.quality.audioBitrate !== 'source';
+
+  const activeTargets = Math.max(1, state.targets.filter(t=>t.url.trim()||t.key.trim()).length);
+  const resH = state.quality.resolution==='source' ? (v0.probedH||1080) : ({'360p':360,'480p':480,'720p':720,'1080p':1080}[state.quality.resolution]||1080);
+  const fps = state.quality.fps==='source' ? 30 : Number(state.quality.fps);
+  const presetMult = {ultrafast:0.62, superfast:0.78, veryfast:1.0, faster:1.2, fast:1.45}[state.quality.preset] || 1.0;
+
+  let cpu = 4;
+  let ram = 0.46; // Ubuntu runner base + idle FFmpeg
+  const lines = [];
+
+  if(!needsVEncode && !needsAEncode){
+    cpu = 4 + (activeTargets - 1) * 1.5;
+    ram = 0.46 + (activeTargets - 1) * 0.04;
+    lines.push(`• Mode Stream Copy (-c copy): ~4% CPU, 0.46 GB RAM`);
+  } else if(!needsVEncode && needsAEncode){
+    cpu = 8 + state.audios.length * 1.5 + (activeTargets - 1) * 1.5;
+    ram = 0.56 + state.audios.length * 0.05;
+    lines.push(`• Video Copy + Audio AAC Encode: ~${Math.round(cpu)}% CPU, ${ram.toFixed(2)} GB RAM`);
+  } else {
+    const resFactor = resH >= 1080 ? 1.0 : (resH >= 720 ? 0.55 : 0.32);
+    const fpsFactor = fps / 30;
+    const baseEncCpu = 33 * resFactor * fpsFactor * presetMult;
+    const extraVidsCpu = (state.videos.length - 1) * 16 * resFactor;
+    const imgsCpu = state.images.length * 1.6;
+    const txtsCpu = state.texts.length * 2.2;
+    const colorCpu = state.videos.filter(v=>v.visual.enabled).length * 5.5;
+    const audCpu = (state.audios.length + state.videos.filter(v=>v.audioUrl.trim()).length) * 1.5;
+    const multiCpu = (activeTargets - 1) * 2.0;
+    cpu = Math.min(99, Math.round(baseEncCpu + extraVidsCpu + imgsCpu + txtsCpu + colorCpu + audCpu + multiCpu));
+
+    const encRam = 0.58 * (resH >= 1080 ? 1.0 : 0.7);
+    const extraVidsRam = (state.videos.length - 1) * 0.28;
+    const imgsRam = state.images.length * 0.07;
+    const txtsRam = state.texts.length * 0.03;
+    const audRam = state.audios.length * 0.04;
+    const multiRam = (activeTargets - 1) * 0.05;
+    ram = 0.46 + encRam + extraVidsRam + imgsRam + txtsRam + audRam + multiRam;
+
+    lines.push(`• Encoder x264 (${resH}p@${fps} ${state.quality.preset}): +${Math.round(baseEncCpu)}% CPU, +${encRam.toFixed(2)} GB RAM`);
+    if(state.videos.length>1) lines.push(`• ${state.videos.length-1} Video Tambahan: +${Math.round(extraVidsCpu)}% CPU, +${extraVidsRam.toFixed(2)} GB RAM`);
+    if(state.images.length) lines.push(`• ${state.images.length} Overlay Gambar: +${imgsCpu.toFixed(1)}% CPU, +${imgsRam.toFixed(2)} GB RAM`);
+    if(state.texts.length) lines.push(`• ${state.texts.length} Overlay Teks: +${txtsCpu.toFixed(1)}% CPU, +${txtsRam.toFixed(2)} GB RAM`);
+    if(colorCpu>0) lines.push(`• Filter Warna Aktif: +${colorCpu.toFixed(1)}% CPU`);
+    if(activeTargets>1) lines.push(`• Multi-Stream (${activeTargets} RTMP via Tee 1x): +${multiCpu.toFixed(1)}% CPU`);
+  }
+
+  const modeTxt = (!needsVEncode && !needsAEncode) ? 'COPY' : (!needsVEncode ? 'V-COPY' : `${Math.max(0.6, (100/Math.max(15,cpu))).toFixed(2)}x`);
+  const color = cpu < 70 ? 'var(--green)' : (cpu < 88 ? 'var(--amber)' : 'var(--red)');
+  document.getElementById('telDot').style.background = color;
+  document.getElementById('telCpu').textContent = `CPU ${Math.round(cpu)}%`;
+  document.getElementById('telRam').textContent = `RAM ${ram.toFixed(2)} GB`;
+  document.getElementById('telMode').textContent = modeTxt;
+  document.getElementById('telDetail').innerHTML = `Runner Publik: 4 vCPU • 16 GB RAM (Offline)<br>` + lines.join('<br>');
+}
+
+// ============================================================================
+// EKSTRAKTOR (SNIFFER, MANIFEST PARSER, CLOUD CONVERTER)
+// ============================================================================
+function launchSniffer(){
+  const u = document.getElementById('sniffUrl').value.trim();
+  if(!u){ toast('Masukkan URL situs terlebih dahulu'); return; }
+  if(hasNative()){
+    window.HasNative.openSniffer(u);
+  } else {
+    toast('Web Sniffer berjalan penuh di APK HasProject');
+  }
+}
+window.__onSnifferClosed = function(jsonStr){
+  try{ renderSniffedList(JSON.parse(jsonStr||'[]')); }catch(e){}
+};
+function clearSniffed(){
+  if(hasNative()) window.HasNative.clearSniffer();
+  renderSniffedList([]);
+}
+function renderSniffedList(list){
+  document.getElementById('sniffCount').textContent = list.length ? `${list.length} link media tertangkap` : 'Belum ada link tersadap.';
+  window.__sniffCache = list;
+  document.getElementById('sniffResults').innerHTML = list.map((it, i) => `
+    <div class="sniff-item">
+      <div class="row" style="justify-content:space-between;">
+        <span class="pill ok">${escapeHtml(it.type||'Media')}</span>
+        <span class="hint" style="margin:0;">${it.referer?'+ Referer ':''}${it.cookie?'+ Cookie':''}</span>
+      </div>
+      <div class="sniff-url">${escapeHtml(it.url)}</div>
+      <div class="row">
+        <button class="btn-xs accent" onclick="applySniffed(${i},'video')">Ke Video Utama</button>
+        <button class="btn-xs" onclick="applySniffed(${i},'audio')">Ke Audio Terpisah</button>
+        <button class="btn-xs" onclick="copyText(${i})">Salin</button>
+      </div>
+    </div>
+  `).join('');
+}
+function applySniffed(i, dest){
+  const it = (window.__sniffCache||[])[i]; if(!it) return;
+  if(dest==='video'){
+    state.videos[0].url = it.url;
+    if(it.referer) state.videos[0].headers.referer = it.referer;
+    if(it.userAgent) state.videos[0].headers.userAgent = it.userAgent;
+    if(it.cookie) state.videos[0].headers.cookie = it.cookie;
+  } else {
+    state.videos[0].audioUrl = it.url;
+  }
+  renderVideos(); switchTab('studio'); toast('Link & Header dimasukkan ke Video Utama');
+}
+function copyText(i){
+  const it = (window.__sniffCache||[])[i]; if(!it) return;
+  navigator.clipboard && navigator.clipboard.writeText(it.url);
+  toast('Link disalin');
+}
+
+async function parseManifest(){
+  const url = document.getElementById('manifestUrl').value.trim();
+  const out = document.getElementById('manifestOut');
+  if(!url){ toast('Masukkan link .m3u8 atau .mpd'); return; }
+  out.innerHTML = '<div class="hint">Membedah manifest...</div>';
+  const r = await nativeHttp('GET', url, {'User-Agent':'Mozilla/5.0'});
+  addNetKB((r.text||'').length);
+  if(!r.ok){ out.innerHTML = `<div class="hint" style="color:var(--red)">Gagal memuat manifest (HTTP ${r.status}).</div>`; return; }
+  const txt = r.text || '';
+  if(url.toLowerCase().includes('.mpd') || txt.includes('<MPD')){
+    const isLive = txt.toLowerCase().includes('type="dynamic"');
+    out.innerHTML = `<div class="sniff-item"><span class="pill ok">MPEG-DASH • ${isLive?'LIVE':'VOD'}</span><div class="sniff-url">${escapeHtml(url)}</div><button class="btn-xs accent" onclick="useDirectUrl('${escapeHtml(url)}','${isLive?'live':'vod'}')">Pakai di Video Utama</button></div>`;
+    return;
+  }
+  const lines = txt.split(/\r?\n/);
+  const variants = [];
+  for(let i=0;i<lines.length;i++){
+    if(lines[i].startsWith('#EXT-X-STREAM-INF')){
+      const resM = lines[i].match(/RESOLUTION=(\d+x\d+)/i);
+      const bwM = lines[i].match(/BANDWIDTH=(\d+)/i);
+      const next = (lines[i+1]||'').trim();
+      if(next && !next.startsWith('#')){
+        let full = next;
+        try{ full = new URL(next, url).href; }catch(e){}
+        variants.push({res: resM?resM[1]:'Varian', bw: bwM?Math.round(Number(bwM[1])/1000)+'k':'', url:full});
+      }
+    }
+  }
+  if(variants.length){
+    out.innerHTML = variants.map(v => `
+      <div class="sniff-item">
+        <div class="row" style="justify-content:space-between;"><strong style="color:var(--accent2)">${v.res} ${v.bw}</strong><button class="btn-xs accent" onclick="useDirectUrl('${escapeHtml(v.url)}','auto')">Pakai</button></div>
+        <div class="sniff-url">${escapeHtml(v.url)}</div>
+      </div>`).join('');
+  } else {
+    const isLive = !txt.includes('#EXT-X-ENDLIST');
+    out.innerHTML = `<div class="sniff-item"><span class="pill ok">HLS Media • ${isLive?'LIVE':'VOD'}</span><div class="sniff-url">${escapeHtml(url)}</div><button class="btn-xs accent" onclick="useDirectUrl('${escapeHtml(url)}','${isLive?'live':'vod'}')">Pakai di Video Utama</button></div>`;
+  }
+}
+function useDirectUrl(u, mode){
+  state.videos[0].url = u; state.videos[0].mode = mode;
+  renderVideos(); switchTab('studio'); toast('Link dimasukkan ke Video Utama');
+}
+
+function convertCloud(){
+  let u = document.getElementById('cloudIn').value.trim();
+  if(!u){ toast('Tempel link cloud terlebih dahulu'); return; }
+  const gh = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
+  const gd = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if(gh) u = `https://raw.githubusercontent.com/${gh[1]}/${gh[2]}/${gh[3]}`;
+  else if(gd) u = `https://drive.google.com/uc?export=download&id=${gd[1]}`;
+  else if(u.includes('dropbox.com') && u.includes('dl=0')) u = u.replace('dl=0','dl=1');
+  document.getElementById('cloudOut').value = u;
+  toast('Link dikonversi offline');
+}
+function sendCloudToPrimary(){
+  const u = document.getElementById('cloudOut').value.trim();
+  if(!u){ toast('Konversi link terlebih dahulu'); return; }
+  state.videos[0].url = u; renderVideos(); switchTab('studio'); toast('Link masuk ke Video Utama');
+}
+
+// ============================================================================
+// GITHUB API: ACCOUNT, SECRET GIST ENCRYPTED PAYLOAD, GO LIVE, HOT-SWAP, STOP
+// ============================================================================
+function loadAccount(){
+  try{
+    const raw = storeLoad('hasproject_acc');
+    if(raw) Object.assign(state.account, JSON.parse(raw));
+    const sesList = storeLoad('hasproject_sessions');
+    if(sesList){
+      const parsed = JSON.parse(sesList);
+      if(Array.isArray(parsed)) state.sessions = parsed;
+    }
+    const activeId = storeLoad('hasproject_active_gist');
+    if(activeId && state.sessions.some(s => s.gistId === activeId)){
+      state.activeSessionGistId = activeId;
+    } else if(state.sessions.length){
+      state.activeSessionGistId = state.sessions[0].gistId;
+    }
+  }catch(e){}
+  document.getElementById('accUser').value = state.account.user || '';
+  document.getElementById('accRepo').value = state.account.repo || '';
+  document.getElementById('accPat').value = state.account.pat || '';
+  document.getElementById('accSecret').value = state.account.secret || '';
+  updateTopLiveBadge();
+}
+
+function saveSessions(){
+  storeSave('hasproject_sessions', JSON.stringify(state.sessions));
+  storeSave('hasproject_active_gist', state.activeSessionGistId || '');
+  updateTopLiveBadge();
+}
+
+function getSelectedSession(){
+  if(!state.sessions.length) return null;
+  return state.sessions.find(s => s.gistId === state.activeSessionGistId) || state.sessions[0];
+}
+
+function isSessionRunning(st){
+  return st === 'live' || st === 'dispatched' || st === 'starting' || st === 'reconnecting';
+}
+
+function updateTopLiveBadge(){
+  const badge = document.getElementById('liveBadge');
+  const activeCount = state.sessions.filter(s => isSessionRunning(s.status)).length;
+  if(activeCount > 0){
+    badge.className = 'pill live';
+    badge.textContent = activeCount === 1 ? '1 LIVE' : `${activeCount} LIVE`;
+  } else {
+    badge.className = 'pill ok';
+    badge.textContent = 'Siap';
+  }
+}
+
+function saveAccount(){
+  state.account.user = document.getElementById('accUser').value.trim();
+  state.account.repo = document.getElementById('accRepo').value.trim();
+  state.account.pat = document.getElementById('accPat').value.trim();
+  state.account.secret = document.getElementById('accSecret').value.trim();
+  storeSave('hasproject_acc', JSON.stringify(state.account));
+  toast('Pengaturan akun disimpan di HP');
+}
+function clearAccount(){
+  state.account = {user:'',repo:'',pat:'',secret:''};
+  storeSave('hasproject_acc', JSON.stringify(state.account));
+  loadAccount(); toast('Data akun dibersihkan');
+}
+function ghHeaders(){
+  return {
+    'Accept':'application/vnd.github+json',
+    'Authorization':'Bearer ' + state.account.pat,
+    'Content-Type':'application/json',
+    'User-Agent':'HasProject-App/1.0'
+  };
+}
+async function testGitHubConnection(){
+  saveAccount();
+  const out = document.getElementById('accTestOut');
+  if(!state.account.user || !state.account.repo || !state.account.pat){
+    out.textContent = 'Lengkapi Username, Repo, dan PAT dulu.'; return;
+  }
+  out.textContent = 'Menghubungkan ke GitHub...';
+  const r = await nativeHttp('GET', `https://api.github.com/repos/${state.account.user}/${state.account.repo}`, ghHeaders());
+  addNetKB((r.text||'').length);
+  if(r.ok){
+    const j = JSON.parse(r.text);
+    out.style.color = 'var(--green)';
+    out.textContent = `Terhubung! Repo: ${j.full_name} (${j.private?'Private':'Publik 4 vCPU'})`;
+  } else {
+    out.style.color = 'var(--red)';
+    out.textContent = `Gagal terhubung (HTTP ${r.status}). Cek Username, Repo, dan PAT.`;
+  }
+}
+
+function buildPayload(revision, action='stream', sessionName=''){
+  return {
+    revision, action, sessionName,
+    canvas: JSON.parse(JSON.stringify(state.canvas)),
+    videos: state.videos.map(v => ({
+      id:v.id, name:v.name, primary:!!v.primary, url:v.url.trim(), audioUrl:v.audioUrl.trim(),
+      mode:v.mode, loop:v.loop, rect:{...v.rect}, zIndex:v.zIndex,
+      audio:{...v.audio}, visual:{...v.visual}, headers:{...v.headers}
+    })),
+    images: state.images.map(i => ({id:i.id, name:i.name, url:i.url.trim(), rect:{...i.rect}, zIndex:i.zIndex, opacity:i.opacity})),
+    texts: state.texts.map(t => ({id:t.id, name:t.name, sourceType:t.sourceType, content:t.content, url:t.url.trim(), rect:{...t.rect}, zIndex:t.zIndex, fontSize:t.fontSize, color:t.color, running:t.running, speed:t.speed, box:t.box})),
+    audios: state.audios.map(a => ({id:a.id, name:a.name, url:a.url.trim(), mode:a.mode, loop:a.loop, volume:a.volume, delayMs:a.delayMs, mute:a.mute, normalize:a.normalize, fadeIn:a.fadeIn, fadeOut:a.fadeOut})),
+    quality: {...state.quality},
+    watchdog: {...state.watchdog},
+    targets: state.targets.filter(t => t.url.trim()).map(t => ({url:t.url.trim(), key:t.key.trim()}))
+  };
+}
+
+async function createEncryptedGist(payloadObj){
+  const enc = await encryptPayload(payloadObj, state.account.secret);
+  const body = JSON.stringify({
+    description: `HasProject Live - ${payloadObj.sessionName || 'Session'}`,
+    public: false,
+    files: {
+      'payload.enc': { content: enc },
+      'status.json': { content: JSON.stringify({state:'dispatched', session_name:payloadObj.sessionName||'', revision:payloadObj.revision, updated_at:new Date().toISOString()}) }
+    }
+  });
+  const r = await nativeHttp('POST', 'https://api.github.com/gists', ghHeaders(), body);
+  addNetKB(body.length + (r.text||'').length);
+  if(!r.ok) throw new Error(`Gagal membuat Secret Gist baru (HTTP ${r.status}). Pastikan PAT punya izin 'gist'.`);
+  return JSON.parse(r.text).id;
+}
+
+async function patchEncryptedGist(gistId, payloadObj){
+  const enc = await encryptPayload(payloadObj, state.account.secret);
+  const body = JSON.stringify({
+    files: {
+      'payload.enc': { content: enc }
+    }
+  });
+  const r = await nativeHttp('PATCH', `https://api.github.com/gists/${gistId}`, ghHeaders(), body);
+  addNetKB(body.length + (r.text||'').length);
+  if(!r.ok) throw new Error(`Gagal memperbarui Secret Gist (HTTP ${r.status}).`);
+  return true;
+}
+
+function statusPillHtml(st){
+  if(st==='live') return '<span class="pill live">LIVE</span>';
+  if(st==='reconnecting' || st==='starting' || st==='dispatched') return `<span class="pill warn">${escapeHtml(st.toUpperCase())}</span>`;
+  if(st==='failed') return '<span class="pill" style="color:var(--red);border-color:rgba(239,68,68,.4);">GAGAL</span>';
+  return '<span class="pill ok">SELESAI</span>';
+}
+
+function renderSessionList(){
+  const listEl = document.getElementById('sessionList');
+  if(!state.sessions.length){
+    listEl.innerHTML = '<div class="hint" style="margin:0;">Belum ada sesi live. Atur video di tab Studio lalu klik <b>GO LIVE (ACTION BARU)</b>.</div>';
+    document.getElementById('selSessionTitle').textContent = 'Detail Sesi Terpilih';
+    document.getElementById('swapCardTitle').textContent = 'Ganti Sumber Live (Restart Cepat)';
+    document.getElementById('procStatusBox').textContent = 'Belum ada sesi siaran aktif.';
+    return;
+  }
+  const sel = getSelectedSession();
+  state.activeSessionGistId = sel.gistId;
+  listEl.innerHTML = state.sessions.map(s => `
+    <div class="ses-item ${s.gistId===sel.gistId?'active':''}" onclick="selectSession('${s.gistId}')">
+      <div class="row" style="justify-content:space-between;">
+        <strong style="color:${s.gistId===sel.gistId?'var(--accent2)':'var(--text)'};font-size:12px;">${escapeHtml(s.name)}</strong>
+        ${statusPillHtml(s.status)}
+      </div>
+      <div class="ses-meta">
+        <span>Run #${s.runNumber||'-'} • Rev ${s.revision||1}</span>
+        <span>${escapeHtml((s.lastStatusObj && s.lastStatusObj.resolution) || s.engine || '')}</span>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('selSessionTitle').textContent = `Detail: ${sel.name}`;
+  document.getElementById('swapCardTitle').textContent = `Ganti Sumber Live — ${sel.name}`;
+  renderSelectedStatusBox(sel);
+}
+
+function selectSession(gistId){
+  state.activeSessionGistId = gistId;
+  saveSessions();
+  renderSessionList();
+}
+
+function renderSelectedStatusBox(ses){
+  const box = document.getElementById('procStatusBox');
+  if(!ses){ box.textContent = 'Belum ada sesi siaran aktif.'; return; }
+  const st = ses.lastStatusObj || {};
+  const lines = [
+    `Sesi Live       : ${ses.name}`,
+    `Status Watchdog : ${st.state || ses.status || '-'}`,
+    `Run GitHub      : #${st.run_number || ses.runNumber || '-'} (ID: ${st.run_id || ses.runId || 'menunggu runner'})`,
+    `Revisi Konfig   : Rev ${st.revision || ses.revision || 1}`,
+  ];
+  if(st.mode) lines.push(`Mode FFmpeg     : ${st.mode} (${st.resolution||'-'})`);
+  if(st.fps) lines.push(`Telemetri       : ${st.fps} fps | ${st.bitrate||'-'} | ${st.speed||'-'}`);
+  if(st.uptime) lines.push(`Durasi Stream   : ${st.uptime}`);
+  if(st.retries) lines.push(`Retry Watchdog  : ${st.retries}x`);
+  if(st.warning) lines.push(`Catatan         : ${st.warning}`);
+  lines.push(`Gist ID         : ${ses.gistId.slice(0,12)}...`);
+  lines.push(`Update Terakhir : ${st.updated_at || ses.createdAt || '-'}`);
+  box.textContent = lines.join('\n');
+}
+
+async function startLive(){
+  if(!state.account.user || !state.account.repo || !state.account.pat || !state.account.secret){
+    toast('Lengkapi akun GitHub & APP_SECRET di tab Akun dulu'); switchTab('account'); return;
+  }
+  if(!state.videos[0].url.trim()){ toast('Link Video Utama masih kosong'); return; }
+  if(!state.targets.some(t => t.url.trim())){ toast('Masukkan minimal 1 Server RTMP tujuan'); return; }
+
+  const btn = document.getElementById('btnGoLive');
+  btn.disabled = true; btn.textContent = 'Membuat Gist Baru & Memicu Action...';
+  try{
+    const customName = (document.getElementById('sessionNameInput').value || '').trim();
+    const nextNum = state.sessions.length + 1;
+    const sesName = customName || `Live #${nextNum} (${state.canvas.ratio==='source'?'Asli':state.canvas.ratio})`;
+    const payload = buildPayload(1, 'stream', sesName);
+    const gistId = await createEncryptedGist(payload);
+
+    const dispBody = JSON.stringify({
+      ref: 'main',
+      inputs: {
+        gist_id: gistId,
+        ffmpeg_engine: state.engine.ffmpeg,
+        ppa_name: state.engine.ppaName || 'ppa:ubuntuhandbook1/ffmpeg9'
+      }
+    });
+    const r = await nativeHttp('POST', `https://api.github.com/repos/${state.account.user}/${state.account.repo}/actions/workflows/live.yml/dispatches`, ghHeaders(), dispBody);
+    addNetKB(dispBody.length);
+    if(!r.ok) throw new Error(`Gagal memicu live.yml (HTTP ${r.status}). Pastikan repo & workflow sudah push.`);
+
+    const newSes = {
+      gistId,
+      name: sesName,
+      revision: 1,
+      runId: '',
+      runNumber: '',
+      status: 'dispatched',
+      engine: state.engine.ffmpeg,
+      createdAt: new Date().toISOString(),
+      lastSnapshot: payload,
+      lastStatusObj: { state:'dispatched', revision:1, updated_at:new Date().toISOString() }
+    };
+    state.sessions.unshift(newSes);
+    state.activeSessionGistId = gistId;
+    saveSessions();
+    document.getElementById('sessionNameInput').value = '';
+    toast(`Action baru "${sesName}" dipicu! Boleh mulai live lain atau tutup HP.`);
+    switchTab('process');
+    setTimeout(() => fetchOneSessionStatus(newSes, true), 4500);
+  } catch(e){
+    toast(e.message || String(e));
+  } finally {
+    btn.disabled = false; btn.textContent = '▶ GO LIVE (ACTION BARU)';
+  }
+}
+
+async function fetchOneSessionStatus(ses, renderAfter=true){
+  if(!ses || !state.account.pat) return;
+  const g = await nativeHttp('GET', `https://api.github.com/gists/${ses.gistId}`, ghHeaders());
+  addNetKB((g.text||'').length);
+  if(g.ok){
+    try{
+      const gj = JSON.parse(g.text);
+      const sf = gj.files && gj.files['status.json'];
+      if(sf && sf.content){
+        const st = JSON.parse(sf.content);
+        ses.lastStatusObj = st;
+        if(st.state) ses.status = st.state;
+        if(st.run_id) ses.runId = String(st.run_id);
+        if(st.run_number) ses.runNumber = String(st.run_number);
+        if(st.revision) ses.revision = Number(st.revision);
+      }
+    }catch(e){}
+  }
+  // Cross-check exact GitHub Action run status if runId is known
+  if(ses.runId && state.account.user && state.account.repo){
+    const rr = await nativeHttp('GET', `https://api.github.com/repos/${state.account.user}/${state.account.repo}/actions/runs/${ses.runId}`, ghHeaders());
+    addNetKB((rr.text||'').length);
+    if(rr.ok){
+      try{
+        const rj = JSON.parse(rr.text);
+        if(rj.run_number) ses.runNumber = String(rj.run_number);
+        if(rj.status === 'completed'){
+          ses.status = (rj.conclusion === 'failure') ? 'failed' : 'stopped';
+        }
+      }catch(e){}
+    }
+  }
+  saveSessions();
+  if(renderAfter) renderSessionList();
+}
+
+async function refreshProcessStatus(){
+  const ses = getSelectedSession();
+  if(!ses){ toast('Belum ada sesi dipilih'); return; }
+  document.getElementById('procStatusBox').textContent = `Menyegarkan ${ses.name} (~1 KB)...`;
+  await fetchOneSessionStatus(ses, true);
+  toast(`Status ${ses.name} diperbarui`);
+}
+
+async function refreshAllSessions(){
+  if(!state.sessions.length){ toast('Belum ada sesi live'); return; }
+  toast('Menyegarkan semua sesi aktif...');
+  const targets = state.sessions.slice(0, 8);
+  await Promise.all(targets.map(s => fetchOneSessionStatus(s, false)));
+  renderSessionList();
+  toast('Semua sesi diperbarui');
+}
+
+function clearFinishedSessions(){
+  const before = state.sessions.length;
+  state.sessions = state.sessions.filter(s => isSessionRunning(s.status));
+  if(!state.sessions.some(s => s.gistId === state.activeSessionGistId)){
+    state.activeSessionGistId = state.sessions.length ? state.sessions[0].gistId : '';
+  }
+  saveSessions();
+  renderSessionList();
+  toast(before === state.sessions.length ? 'Tidak ada sesi selesai untuk dibersihkan' : 'Riwayat sesi selesai dibersihkan');
+}
+
+function loadSelectedSessionToStudio(){
+  const ses = getSelectedSession();
+  if(!ses || !ses.lastSnapshot){ toast('Snapshot sesi tidak tersedia'); return; }
+  const snap = JSON.parse(JSON.stringify(ses.lastSnapshot));
+  if(snap.canvas) Object.assign(state.canvas, snap.canvas);
+  if(Array.isArray(snap.videos) && snap.videos.length){
+    state.videos = snap.videos.map((v, i) => ({
+      id: v.id || ('v'+(i+1)), name: v.name || (i===0?'Video Utama':`Video ${i+1}`), primary: i===0,
+      url: v.url||'', audioUrl: v.audioUrl||'', mode: v.mode||'auto', loop: v.loop!==false,
+      rect: v.rect||{x:0,y:0,w:100,h:100}, zIndex: v.zIndex||(10+i), locked:false, frame:'', probedW:0, probedH:0,
+      audio: Object.assign({volume:100,delayMs:0,mute:false,normalize:false,fadeIn:0,fadeOut:0}, v.audio||{}),
+      visual: Object.assign({enabled:false,opacity:100,brightness:0,contrast:100,saturation:100,gamma:100,hue:0,blur:0}, v.visual||{}),
+      headers: Object.assign({referer:'',userAgent:'',cookie:''}, v.headers||{})
+    }));
+  }
+  state.images = (snap.images||[]).map((im, i) => ({id:im.id||('i'+(i+1)), name:im.name||`Gambar ${i+1}`, url:im.url||'', rect:im.rect||{x:68,y:6,w:26,h:16}, zIndex:im.zIndex||(30+i), locked:false, opacity:im.opacity||100}));
+  state.texts = (snap.texts||[]).map((tx, i) => ({id:tx.id||('t'+(i+1)), name:tx.name||`Teks ${i+1}`, sourceType:tx.sourceType||'static', content:tx.content||'', url:tx.url||'', rect:tx.rect||{x:5,y:82,w:90,h:12}, zIndex:tx.zIndex||(50+i), locked:false, fontSize:tx.fontSize||28, color:tx.color||'#ffffff', running:!!tx.running, speed:tx.speed||90, box:!!tx.box}));
+  state.audios = (snap.audios||[]).map((au, i) => ({id:au.id||('a'+(i+1)), name:au.name||`Audio BG ${i+1}`, url:au.url||'', mode:au.mode||'auto', loop:au.loop!==false, volume:(au.volume!==undefined?au.volume:40), delayMs:au.delayMs||0, mute:!!au.mute, normalize:!!au.normalize, fadeIn:au.fadeIn||0, fadeOut:au.fadeOut||0}));
+  if(snap.quality) Object.assign(state.quality, snap.quality);
+  if(snap.watchdog) Object.assign(state.watchdog, snap.watchdog);
+  if(Array.isArray(snap.targets) && snap.targets.length){
+    state.targets = snap.targets.map((t, i) => ({id:'rt'+(i+1), url:t.url||'', key:t.key||''}));
+  }
+  state.selectedId = state.videos[0].id;
+  document.getElementById('ratioSelect').value = state.canvas.ratio || 'source';
+  setBgMode(state.canvas.bgMode || 'direct');
+  renderAllLists(); scheduleCanvasSync(); recalcTelemetry();
+  switchTab('studio');
+  toast(`Konfigurasi "${ses.name}" dimuat ke Studio`);
+}
+
+async function hotSwapPrimary(){
+  const ses = getSelectedSession();
+  if(!ses){ toast('Belum ada sesi live terpilih'); return; }
+  const newUrl = document.getElementById('swapUrl').value.trim();
+  if(!newUrl){ toast('Masukkan link video pengganti'); return; }
+  try{
+    const baseSnap = ses.lastSnapshot ? JSON.parse(JSON.stringify(ses.lastSnapshot)) : buildPayload(ses.revision||1, 'stream', ses.name);
+    if(!baseSnap.videos || !baseSnap.videos.length) throw new Error('Data video sesi tidak ditemukan');
+    baseSnap.videos[0].url = newUrl;
+    baseSnap.videos[0].audioUrl = document.getElementById('swapAudioUrl').value.trim();
+    baseSnap.videos[0].mode = document.getElementById('swapMode').value;
+    const nextRev = (ses.revision || 1) + 1;
+    baseSnap.revision = nextRev;
+    baseSnap.action = 'stream';
+    baseSnap.sessionName = ses.name;
+
+    await patchEncryptedGist(ses.gistId, baseSnap);
+    ses.revision = nextRev;
+    ses.lastSnapshot = baseSnap;
+    saveSessions();
+    renderSessionList();
+    toast(`Sumber "${ses.name}" diperbarui (Rev ${nextRev})! Watchdog ganti ~10 dtk.`);
+  } catch(e){ toast(e.message || String(e)); }
+}
+
+async function hotSwapFullStudio(){
+  const ses = getSelectedSession();
+  if(!ses || !state.account.secret){ toast('Belum ada sesi live terpilih'); return; }
+  try{
+    const nextRev = (ses.revision || 1) + 1;
+    const payload = buildPayload(nextRev, 'stream', ses.name);
+    await patchEncryptedGist(ses.gistId, payload);
+    ses.revision = nextRev;
+    ses.lastSnapshot = payload;
+    saveSessions();
+    renderSessionList();
+    toast(`Kanvas Studio diterapkan ke "${ses.name}" (Rev ${nextRev})!`);
+  } catch(e){ toast(e.message || String(e)); }
+}
+
+async function stopSelectedSession(){
+  const ses = getSelectedSession();
+  if(!ses){ toast('Belum ada sesi dipilih'); return; }
+  if(!state.account.pat){ toast('Akun belum diatur'); return; }
+  try{
+    // 1. Send encrypted STOP specifically to THIS session's Secret Gist
+    const stopRev = (ses.revision || 1) + 1;
+    const stopPayload = ses.lastSnapshot ? JSON.parse(JSON.stringify(ses.lastSnapshot)) : buildPayload(stopRev, 'stop', ses.name);
+    stopPayload.revision = stopRev;
+    stopPayload.action = 'stop';
+    await patchEncryptedGist(ses.gistId, stopPayload);
+
+    // 2. If runId is not cached yet, peek status.json once to get exact GITHUB_RUN_ID
+    if(!ses.runId){
+      await fetchOneSessionStatus(ses, false);
+    }
+    // 3. Cancel ONLY this exact GitHub Action runId (never touches other parallel live streams!)
+    if(ses.runId){
+      await nativeHttp('POST', `https://api.github.com/repos/${state.account.user}/${state.account.repo}/actions/runs/${ses.runId}/cancel`, ghHeaders());
+    }
+
+    ses.revision = stopRev;
+    ses.status = 'stopped';
+    saveSessions();
+    renderSessionList();
+    toast(`STOP dikirim khusus ke "${ses.name}" (live lain tetap aman)`);
+  } catch(e){ toast(e.message || String(e)); }
+}
+
+// ============================================================================
+// INIT
+// ============================================================================
+loadAccount();
+renderAllLists();
+scheduleCanvasSync();
+recalcTelemetry();
+renderSessionList();
+</script>
+</body>
+</html>
