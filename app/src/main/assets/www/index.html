@@ -1,0 +1,2171 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="cyber">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>HasStudio v4.9</title>
+<style>
+  :root, [data-theme="cyber"] {
+    --bg: #060E24;
+    --bg2: #0B1736;
+    --card: #0F1E44;
+    --card2: #152857;
+    --border: #1E3A7A;
+    --text: #EFF6FF;
+    --muted: #93C5FD;
+    --accent: #2563EB;
+    --accent2: #38BDF8;
+    --danger: #EF4444;
+    --ok: #10B981;
+    --warn: #F59E0B;
+    --fire1: #07163B;
+    --fire2: #1D4ED8;
+    --fire3: #38BDF8;
+  }
+  [data-theme="bara"] {
+    --bg: #16090B;
+    --bg2: #240E12;
+    --card: #2C1217;
+    --card2: #3B1820;
+    --border: #6B212C;
+    --text: #FFF1F2;
+    --muted: #FDA4AF;
+    --accent: #DC2626;
+    --accent2: #FB923C;
+    --danger: #EF4444;
+    --ok: #10B981;
+    --warn: #F59E0B;
+    --fire1: #2A0A0E;
+    --fire2: #B91C1C;
+    --fire3: #F97316;
+  }
+  [data-theme="zamrud"] {
+    --bg: #051614;
+    --bg2: #092420;
+    --card: #0C302A;
+    --card2: #12423A;
+    --border: #1A5E53;
+    --text: #ECFDF5;
+    --muted: #6EE7B7;
+    --accent: #059669;
+    --accent2: #34D399;
+    --danger: #EF4444;
+    --ok: #10B981;
+    --warn: #F59E0B;
+    --fire1: #06211C;
+    --fire2: #047857;
+    --fire3: #34D399;
+  }
+  [data-theme="ungu"] {
+    --bg: #110824;
+    --bg2: #1B0D38;
+    --card: #23124A;
+    --card2: #2F1961;
+    --border: #4C2899;
+    --text: #F5F3FF;
+    --muted: #C4B5FD;
+    --accent: #7C3AED;
+    --accent2: #C084FC;
+    --danger: #EF4444;
+    --ok: #10B981;
+    --warn: #F59E0B;
+    --fire1: #180938;
+    --fire2: #6D28D9;
+    --fire3: #C084FC;
+  }
+  [data-theme="light"] {
+    --bg: #EFF6FF;
+    --bg2: #E0ECFF;
+    --card: #FFFFFF;
+    --card2: #F1F5F9;
+    --border: #BFDBFE;
+    --text: #0F172A;
+    --muted: #475569;
+    --accent: #2563EB;
+    --accent2: #0284C7;
+    --danger: #DC2626;
+    --ok: #059669;
+    --warn: #D97706;
+    --fire1: #1E3A8A;
+    --fire2: #2563EB;
+    --fire3: #38BDF8;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13.5px;
+    padding-bottom: 78px;
+  }
+
+  /* Header Api Biru Statis */
+  .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: linear-gradient(135deg, var(--fire1) 0%, #0D255E 60%, var(--fire2) 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px;
+    overflow: hidden;
+  }
+  .header-fire-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.42;
+  }
+  .header-inner {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-title {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: #FFFFFF;
+    line-height: 1.1;
+  }
+  .brand-sub {
+    font-size: 11px;
+    color: #BAE6FD;
+    margin-top: 2px;
+  }
+  .ver-pill {
+    background: rgba(56, 189, 248, 0.22);
+    border: 1px solid rgba(125, 211, 252, 0.55);
+    color: #E0F2FE;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .container { padding: 12px; max-width: 780px; margin: 0 auto; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px;
+    margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 800;
+    margin: 0 0 10px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .muted { color: var(--muted); font-size: 12px; }
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 8px 0 4px;
+  }
+  input[type="text"], input[type="password"], input[type="number"], select, textarea {
+    width: 100%;
+    background: var(--bg2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 13px;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent2); }
+  textarea { min-height: 76px; resize: vertical; font-family: monospace; font-size: 12px; }
+
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row-wrap { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .col { flex: 1; min-width: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--card2);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-color: transparent;
+    color: #FFFFFF;
+  }
+  .btn-ok { background: var(--ok); border-color: transparent; color: #FFFFFF; }
+  .btn-danger { background: var(--danger); border-color: transparent; color: #FFFFFF; }
+  .btn-probe {
+    background: linear-gradient(135deg, #0369A1, #2563EB);
+    border-color: #38BDF8;
+    color: #FFFFFF;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .btn-sm { padding: 6px 9px; font-size: 11.5px; border-radius: 8px; }
+  .btn-full { width: 100%; padding: 12px; font-size: 14px; }
+
+  .chip {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chip.active, .chip:active {
+    background: var(--accent);
+    border-color: var(--accent2);
+    color: #FFFFFF;
+  }
+
+  .probe-badge {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.55);
+    color: #A7F3D0;
+    font-size: 11.5px;
+  }
+  [data-theme="light"] .probe-badge { color: #065F46; }
+  .probe-badge.show { display: flex; }
+
+  .notice-box {
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+    margin-top: 8px;
+    color: var(--text);
+  }
+  .notice-warn {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.5);
+  }
+
+  .cmd-box {
+    background: #020617;
+    color: #7DD3FC;
+    border: 1px solid #1E3A8A;
+    border-radius: 10px;
+    padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 220px;
+    overflow-y: auto;
+    user-select: text;
+  }
+
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 6px 0;
+  }
+  input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent2);
+  }
+
+  /* Bottom Navigation */
+  .nav-bar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 50;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 6px 6px 8px;
+    gap: 4px;
+  }
+  .nav-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 6px 4px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+  }
+  .nav-btn.active {
+    background: rgba(37, 99, 235, 0.25);
+    color: #FFFFFF;
+  }
+  [data-theme="light"] .nav-btn.active { color: #1D4ED8; }
+  .nav-ico { font-size: 17px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.8);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    max-width: 540px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: var(--card);
+    border: 1px solid var(--accent2);
+    border-radius: 16px;
+    padding: 15px;
+  }
+  .step-item {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 5px 0;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.2);
+    font-size: 12px;
+  }
+  .pill {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+  }
+  .pill-ok { background: rgba(16, 185, 129, 0.2); border-color: #10B981; color: #6EE7B7; }
+  .pill-warn { background: rgba(245, 158, 11, 0.2); border-color: #F59E0B; color: #FCD34D; }
+  .pill-err { background: rgba(239, 68, 68, 0.2); border-color: #EF4444; color: #FCA5A5; }
+  [data-theme="light"] .pill-ok { color: #047857; }
+  [data-theme="light"] .pill-warn { color: #B45309; }
+  [data-theme="light"] .pill-err { color: #B91C1C; }
+
+  .session-item {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  .session-item.selected { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2); }
+  .sub-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 10px;
+    margin-top: 8px;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <!-- Corak Api Biru Statis Ringan -->
+  <svg class="header-fire-bg" viewBox="0 0 420 90" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="hsFireG" x1="0" y1="1" x2="1" y2="0">
+        <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.15"/>
+        <stop offset="50%" stop-color="#2563EB" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.75"/>
+      </linearGradient>
+    </defs>
+    <path d="M0,90 L0,52 Q48,22 96,48 T196,38 T300,26 T420,44 L420,90 Z" fill="url(#hsFireG)"/>
+    <path d="M120,90 Q170,18 220,52 T340,14 L420,62 L420,90 Z" fill="#38BDF8" fill-opacity="0.22"/>
+    <path d="M260,90 L315,12 L365,58 L405,22 L420,90 Z" fill="#7DD3FC" fill-opacity="0.16"/>
+  </svg>
+  <div class="header-inner">
+    <div class="brand">
+      <!-- Logo Geometris Api Biru Orisinal HasStudio -->
+      <svg width="38" height="38" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="hsBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#071234"/>
+            <stop offset="100%" stop-color="#163F96"/>
+          </linearGradient>
+          <linearGradient id="hsBlade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7DD3FC"/>
+            <stop offset="50%" stop-color="#38BDF8"/>
+            <stop offset="100%" stop-color="#0284C7"/>
+          </linearGradient>
+        </defs>
+        <rect width="108" height="108" rx="24" fill="url(#hsBg)"/>
+        <polygon points="30,74 22,50 42,24 50,44 46,82" fill="#1D4ED8"/>
+        <polygon points="50,86 78,74 84,46 66,26 56,48" fill="#2563EB"/>
+        <polygon points="54,16 74,48 64,84 44,84 34,52" fill="url(#hsBlade)"/>
+        <polygon points="54,28 66,52 54,78 42,54" fill="#BAE6FD"/>
+        <polygon points="49,47 63,55.5 49,64" fill="#F0F9FF"/>
+      </svg>
+      <div>
+        <div class="brand-title">HasStudio</div>
+        <div class="brand-sub">Cloud Live Engine • 4 vCPU Runner</div>
+      </div>
+    </div>
+    <span class="ver-pill">v4.9</span>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ===================== TAB 1: STUDIO ===================== -->
+  <section id="tab-studio" class="tab-pane active">
+
+    <!-- Preset Lokal & Auto-Save -->
+    <div class="card">
+      <div class="card-title">
+        <span>💾 Preset Studio Lokal & Draft</span>
+        <button class="btn btn-danger btn-sm" onclick="confirmClearAll()">🧹 Bersihkan Semua</button>
+      </div>
+      <div class="row">
+        <select id="presetSelect" class="col"></select>
+        <button class="btn btn-sm" onclick="loadSelectedPreset()">Muat</button>
+        <button class="btn btn-primary btn-sm" onclick="saveCurrentPreset()">Simpan</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSelectedPreset()">Hapus</button>
+      </div>
+      <div class="muted" style="margin-top:6px;">Draft tersimpan otomatis di memori HP setiap kali diubah.</div>
+    </div>
+
+    <!-- Tujuan Streaming Universal -->
+    <div class="card">
+      <div class="card-title">
+        <span>📡 Tujuan Streaming (Universal)</span>
+        <button class="btn btn-sm" onclick="addExtraRtmp()">+ Multi-RTMP</button>
+      </div>
+      <div class="row-wrap" style="margin-bottom:8px;">
+        <button class="chip" onclick="applyRtmpPreset('yt_rtmp')">YouTube (RTMP)</button>
+        <button class="chip" onclick="applyRtmpPreset('yt_rtmps')">YT RTMPS</button>
+        <button class="chip" onclick="applyRtmpPreset('fb')">Facebook</button>
+        <button class="chip" onclick="applyRtmpPreset('twitch')">Twitch</button>
+        <button class="chip" onclick="applyRtmpPreset('kick')">Kick</button>
+        <button class="chip" onclick="applyRtmpPreset('tiktok')">TikTok</button>
+      </div>
+      <div id="tiktokRtmpNotice" class="notice-box notice-warn hidden">
+        <strong>Info TikTok RTMP:</strong> Server RTMP TikTok bersifat dinamis per akun/sesi. Tempel <b>Server URL</b> asli langsung dari TikTok Live Studio ke kolom di bawah ini.
+      </div>
+      <label>Server URL RTMP / RTMPS</label>
+      <input type="text" id="rtmpUrl" placeholder="rtmp://a.rtmp.youtube.com/live2" oninput="onDraftChange()" />
+      <label>Stream Key</label>
+      <div class="row">
+        <input type="password" id="streamKey" class="col" placeholder="Tempel Stream Key rahasia..." oninput="onDraftChange()" />
+        <button class="btn btn-sm" onclick="toggleMask('streamKey')">👁</button>
+      </div>
+      <div id="extraRtmpList"></div>
+    </div>
+
+    <!-- Video Utama -->
+    <div class="card">
+      <div class="card-title">
+        <span>🎬 Video Utama</span>
+        <button class="btn btn-sm" onclick="addExtraVideo()">+ Video 2 (PiP)</button>
+      </div>
+      <label>URL Video / Live Sumber</label>
+      <div class="row">
+        <input type="text" id="mainVideoUrl" class="col" placeholder="Link YouTube, Twitch, CHZZK, Kick, .m3u8, .mp4..." oninput="onUrlEdited('mainVideo')" />
+        <button class="btn btn-sm" onclick="checkLocalQuick('mainVideoUrl')">Cek & 1 Frame</button>
+        <button class="btn btn-probe" onclick="startServerProbe('mainVideo')">🧪 Tes Server</button>
+      </div>
+      <div id="probeBadge-mainVideo" class="probe-badge">
+        <span id="probeBadgeText-mainVideo">✅ Resep Tes Server Aktif</span>
+        <button class="btn btn-sm" onclick="clearProbeRecipe('mainVideo')">Reset</button>
+      </div>
+      <div id="localCheckOut" class="notice-box hidden"></div>
+
+      <div class="grid3" style="margin-top:6px;">
+        <div>
+          <label>Tipe Sumber</label>
+          <select id="mainVideoMode" onchange="onDraftChange()">
+            <option value="live">Live Stream</option>
+            <option value="vod">VOD / Loop</option>
+          </select>
+        </div>
+        <div>
+          <label>Header HTTP</label>
+          <select id="mainHeaderMode" onchange="toggleCustomHeaders(); onDraftChange()">
+            <option value="auto">Header: Auto (Aman)</option>
+            <option value="off">Header: Polos (Off)</option>
+            <option value="custom">Header: Custom</option>
+          </select>
+        </div>
+        <div>
+          <label>Kualitas Tarik</label>
+          <select id="mainQuality" onchange="onDraftChange()">
+            <option value="best">Auto / Best</option>
+            <option value="1080p60">1080p60</option>
+            <option value="1080p">1080p</option>
+            <option value="720p60">720p60</option>
+            <option value="720p">720p</option>
+            <option value="480p">480p</option>
+            <option value="360p">360p</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="customHeadersBox" class="sub-card hidden">
+        <div class="muted" style="margin-bottom:4px;">Header HTTP Opsional (hanya dipakai jika mode Custom)</div>
+        <div class="grid2">
+          <div>
+            <label>Referer</label>
+            <input type="text" id="hdrReferer" placeholder="https://..." oninput="onDraftChange()" />
+          </div>
+          <div>
+            <label>Origin</label>
+            <input type="text" id="hdrOrigin" placeholder="https://..." oninput="onDraftChange()" />
+          </div>
+        </div>
+        <label>User-Agent</label>
+        <input type="text" id="hdrUA" placeholder="Mozilla/5.0 ..." oninput="onDraftChange()" />
+      </div>
+
+      <!-- Audio Terpisah Opsional -->
+      <label style="margin-top:10px;">URL Audio Terpisah (Opsional — mengganti audio video utama)</label>
+      <div class="row">
+        <input type="text" id="sepAudioUrl" class="col" placeholder="Kosongkan jika pakai audio asli video..." oninput="onUrlEdited('sepAudio')" />
+        <button class="btn btn-probe" onclick="startServerProbe('sepAudio')">🧪 Tes Server</button>
+      </div>
+      <div id="probeBadge-sepAudio" class="probe-badge">
+        <span id="probeBadgeText-sepAudio">✅ Resep Tes Server Aktif</span>
+        <button class="btn btn-sm" onclick="clearProbeRecipe('sepAudio')">Reset</button>
+      </div>
+
+      <div id="extraVideosList"></div>
+    </div>
+
+    <!-- Audio Mandiri (BG Musik Universal) -->
+    <div class="card">
+      <div class="card-title">
+        <span>🎵 Audio Mandiri (BG Musik)</span>
+        <input type="checkbox" id="bgAudioEnabled" onchange="onDraftChange()" />
+      </div>
+      <label>URL Audio BG (.mp3 / .m4a / Drive / Dropbox / YouTube)</label>
+      <div class="row">
+        <input type="text" id="bgAudioUrl" class="col" placeholder="Tempel link musik latar..." oninput="onUrlEdited('bgAudio')" />
+        <button class="btn btn-probe" onclick="startServerProbe('bgAudio')">🧪 Tes Server</button>
+      </div>
+      <div id="probeBadge-bgAudio" class="probe-badge">
+        <span id="probeBadgeText-bgAudio">✅ Resep Tes Server Aktif</span>
+        <button class="btn btn-sm" onclick="clearProbeRecipe('bgAudio')">Reset</button>
+      </div>
+      <div class="grid3">
+        <div>
+          <label>Volume (0.1 - 1.5)</label>
+          <input type="number" id="bgAudioVol" step="0.05" min="0.05" max="2" value="0.35" oninput="onDraftChange()" />
+        </div>
+        <div>
+          <label>Header BG</label>
+          <select id="bgHeaderMode" onchange="onDraftChange()">
+            <option value="auto">Auto (Aman)</option>
+            <option value="off">Polos (Off)</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:flex-end;padding-bottom:6px;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+            <input type="checkbox" id="bgAudioLoop" checked onchange="onDraftChange()" /> Loop
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlay Gambar -->
+    <div class="card">
+      <div class="card-title">
+        <span>🖼 Overlay Gambar (Logo / Watermark)</span>
+        <input type="checkbox" id="imgEnabled" onchange="onDraftChange()" />
+      </div>
+      <label>URL Gambar (.png / .jpg / GitHub Raw / Drive)</label>
+      <div class="row">
+        <input type="text" id="imgUrl" class="col" placeholder="https://.../logo.png" oninput="onUrlEdited('imgOverlay')" />
+        <button class="btn btn-probe" onclick="startServerProbe('imgOverlay')">🧪 Tes Server</button>
+      </div>
+      <div id="probeBadge-imgOverlay" class="probe-badge">
+        <span id="probeBadgeText-imgOverlay">✅ Resep Tes Server Aktif</span>
+        <button class="btn btn-sm" onclick="clearProbeRecipe('imgOverlay')">Reset</button>
+      </div>
+      <div class="grid3">
+        <div><label>Lebar (px)</label><input type="number" id="imgW" value="180" oninput="onDraftChange()" /></div>
+        <div><label>Posisi X</label><input type="number" id="imgX" value="30" oninput="onDraftChange()" /></div>
+        <div><label>Posisi Y</label><input type="number" id="imgY" value="30" oninput="onDraftChange()" /></div>
+      </div>
+      <label>Opasitas (0.1 - 1.0)</label>
+      <input type="number" id="imgOpacity" step="0.05" min="0.1" max="1" value="1.0" oninput="onDraftChange()" />
+    </div>
+
+    <!-- Overlay Teks -->
+    <div class="card">
+      <div class="card-title">
+        <span>✍️ Overlay Teks / Running Text</span>
+        <input type="checkbox" id="txtEnabled" onchange="onDraftChange()" />
+      </div>
+      <div class="grid2">
+        <div>
+          <label>Sumber Teks</label>
+          <select id="txtSource" onchange="toggleTxtSource(); onDraftChange()">
+            <option value="manual">Ketik Langsung</option>
+            <option value="cloud">Cloud .txt (URL)</option>
+          </select>
+        </div>
+        <div>
+          <label>Warna Teks</label>
+          <input type="text" id="txtColor" value="#FFFFFF" oninput="onDraftChange()" />
+        </div>
+      </div>
+      <div id="txtManualBox">
+        <label>Isi Teks</label>
+        <input type="text" id="txtContent" placeholder="Selamat datang di live HasStudio!" oninput="onDraftChange()" />
+      </div>
+      <div id="txtCloudBox" class="hidden">
+        <label>URL File Teks Cloud (.txt / GitHub / Drive / Dropbox)</label>
+        <div class="row">
+          <input type="text" id="txtCloudUrl" class="col" placeholder="https://raw.githubusercontent.com/.../teks.txt" oninput="onUrlEdited('txtOverlay')" />
+          <button class="btn btn-probe" onclick="startServerProbe('txtOverlay')">🧪 Tes Server</button>
+        </div>
+        <div id="probeBadge-txtOverlay" class="probe-badge">
+          <span id="probeBadgeText-txtOverlay">✅ Resep Tes Server Aktif</span>
+          <button class="btn btn-sm" onclick="clearProbeRecipe('txtOverlay')">Reset</button>
+        </div>
+      </div>
+      <div class="grid3">
+        <div><label>Ukuran Font</label><input type="number" id="txtSize" value="34" oninput="onDraftChange()" /></div>
+        <div><label>Posisi X</label><input type="number" id="txtX" value="40" oninput="onDraftChange()" /></div>
+        <div><label>Posisi Y</label><input type="number" id="txtY" value="40" oninput="onDraftChange()" /></div>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+          <input type="checkbox" id="txtRunning" onchange="onDraftChange()" /> Running Text
+        </label>
+        <div class="col">
+          <input type="number" id="txtSpeed" value="90" placeholder="Kecepatan px/detik" oninput="onDraftChange()" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Encoding & Filter Warna -->
+    <div class="card">
+      <div class="card-title"><span>⚙️ Pengaturan Encoding & Output</span></div>
+      <div class="grid2">
+        <div>
+          <label>Mode Pipeline</label>
+          <select id="encodeMode" onchange="onDraftChange()">
+            <option value="copy">Mode COPY (Hemat CPU)</option>
+            <option value="encode">Mode ENCODE (Kanvas/Overlay)</option>
+          </select>
+        </div>
+        <div>
+          <label>Resolusi Output</label>
+          <select id="outRes" onchange="onDraftChange()">
+            <option value="source">Ikuti Asli</option>
+            <option value="1080p">1080p (1920x1080)</option>
+            <option value="720p">720p (1280x720)</option>
+            <option value="480p">480p (854x480)</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid3">
+        <div>
+          <label>FPS</label>
+          <select id="outFps" onchange="onDraftChange()">
+            <option value="source">Asli</option>
+            <option value="60">60 fps</option>
+            <option value="30">30 fps</option>
+          </select>
+        </div>
+        <div>
+          <label>Bitrate Video</label>
+          <select id="outVbit" onchange="onDraftChange()">
+            <option value="6000k">6000k</option>
+            <option value="4500k" selected>4500k</option>
+            <option value="2800k">2800k</option>
+            <option value="1500k">1500k</option>
+          </select>
+        </div>
+        <div>
+          <label>Preset x264</label>
+          <select id="outPreset" onchange="onDraftChange()">
+            <option value="superfast">superfast</option>
+            <option value="veryfast">veryfast</option>
+            <option value="ultrafast">ultrafast</option>
+          </select>
+        </div>
+      </div>
+      <div class="switch-row" style="margin-top:10px;">
+        <span style="font-weight:700;font-size:12.5px;">🎨 Filter Warna (EQ)</span>
+        <input type="checkbox" id="eqEnabled" onchange="onDraftChange()" />
+      </div>
+      <div class="grid3">
+        <div><label>Brightness</label><input type="number" id="eqBright" step="0.05" value="0.0" oninput="onDraftChange()" /></div>
+        <div><label>Contrast</label><input type="number" id="eqContrast" step="0.05" value="1.0" oninput="onDraftChange()" /></div>
+        <div><label>Saturation</label><input type="number" id="eqSat" step="0.05" value="1.0" oninput="onDraftChange()" /></div>
+      </div>
+    </div>
+
+    <!-- Real-Time Command Preview (Read-Only) -->
+    <div class="card">
+      <div class="card-title">
+        <span>💻 Pratinjau Command Real-Time</span>
+        <button class="btn btn-sm" onclick="copyText(document.getElementById('cmdPreview').textContent)">📋 Salin</button>
+      </div>
+      <pre id="cmdPreview" class="cmd-box"></pre>
+    </div>
+
+    <button id="btnGoLive" class="btn btn-primary btn-full" onclick="startGoLive()">🚀 GO LIVE SEKARANG</button>
+  </section>
+
+  <!-- ===================== TAB 2: EKSTRAKTOR ===================== -->
+  <section id="tab-extractor" class="tab-pane">
+    <div class="card">
+      <div class="card-title"><span>🔍 Ekstraktor Lokal & Web Sniffer</span></div>
+      <label>Tempel URL Halaman / Stream</label>
+      <input type="text" id="extUrl" placeholder="https://youtube.com/... atau situs streaming lain" />
+      <div class="row-wrap" style="margin-top:10px;">
+        <button class="btn btn-primary" onclick="analyzeExtractorUrl()">🔎 Deteksi Platform</button>
+        <button class="btn" onclick="openWebSniffer()">🌐 Buka Web Sniffer</button>
+        <button class="btn btn-probe" onclick="startServerProbe('extractor')">🧪 Tes Server</button>
+      </div>
+      <div id="extResultBox" class="notice-box hidden" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🎯 Hasil Tangkapan Sniffer / Ekstraktor</span></div>
+      <label>URL Stream Terdeteksi</label>
+      <input type="text" id="sniffUrl" placeholder="Belum ada tangkapan..." readonly />
+      <div class="grid2">
+        <div><label>Referer</label><input type="text" id="sniffRef" readonly /></div>
+        <div><label>Origin</label><input type="text" id="sniffOrig" readonly /></div>
+      </div>
+      <div class="row-wrap" style="margin-top:10px;">
+        <button class="btn btn-ok btn-sm" onclick="sendSniffTo('main')">➡️ Ke Video Utama</button>
+        <button class="btn btn-sm" onclick="sendSniffTo('bg')">➡️ Ke Audio BG</button>
+        <button class="btn btn-sm" onclick="sendSniffTo('swap')">➡️ Ke Ganti Sumber</button>
+        <button class="btn btn-sm" onclick="copyText(document.getElementById('sniffUrl').value)">📋 Salin URL</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 3: PROSES & GANTI SUMBER ===================== -->
+  <section id="tab-process" class="tab-pane">
+    <div class="card">
+      <div class="card-title">
+        <span>📊 Sesi Live Aktif & Riwayat</span>
+        <button class="btn btn-sm" onclick="refreshAllSessions()">🔄 Segarkan</button>
+      </div>
+      <div id="sessionsList" class="muted">Belum ada sesi live. Klik GO LIVE di tab Studio.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>⚡ Ganti Sumber Live (Tanpa Matikan Stream)</span></div>
+      <div id="selectedSessionHint" class="muted" style="margin-bottom:8px;">Pilih salah satu sesi aktif di atas terlebih dahulu.</div>
+
+      <label>Link Video Utama Pengganti</label>
+      <div class="row">
+        <input type="text" id="swapVideoUrl" class="col" placeholder="Tempel link video pengganti..." oninput="onUrlEdited('swapVideo')" />
+        <button class="btn btn-probe" onclick="startServerProbe('swapVideo')">🧪 Tes Server</button>
+      </div>
+      <div id="probeBadge-swapVideo" class="probe-badge">
+        <span id="probeBadgeText-swapVideo">✅ Resep Tes Server Aktif</span>
+        <button class="btn btn-sm" onclick="clearProbeRecipe('swapVideo')">Reset</button>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>Tipe Pengganti</label>
+          <select id="swapVideoMode">
+            <option value="live">Live Stream</option>
+            <option value="vod">VOD / Loop</option>
+          </select>
+        </div>
+        <div>
+          <label>Header Pengganti</label>
+          <select id="swapHeaderMode">
+            <option value="auto">Header: Auto (Aman)</option>
+            <option value="off">Header: Polos (Off)</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Link Audio Terpisah Pengganti (Opsional)</label>
+      <div class="row">
+        <input type="text" id="swapAudioUrl" class="col" placeholder="Kosongkan jika pakai audio bawaan video pengganti..." oninput="onUrlEdited('swapAudio')" />
+        <button class="btn btn-probe" onclick="startServerProbe('swapAudio')">🧪 Tes Server</button>
+      </div>
+      <div id="probeBadge-swapAudio" class="probe-badge">
+        <span id="probeBadgeText-swapAudio">✅ Resep Tes Server Aktif</span>
+        <button class="btn btn-sm" onclick="clearProbeRecipe('swapAudio')">Reset</button>
+      </div>
+
+      <div class="row-wrap" style="margin-top:12px;">
+        <button class="btn btn-primary col" onclick="applyHotSwap()">⚡ Ganti Video Utama Sesi Ini</button>
+        <button class="btn btn-ok col" onclick="pushAllStudioLayers()">🔄 Terapkan Semua Layer Studio</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 4: AKUN & COOKIE ===================== -->
+  <section id="tab-account" class="tab-pane">
+    <div class="card">
+      <div class="card-title"><span>🔑 Akun GitHub & Setup Runner Otomatis</span></div>
+      <label>GitHub Personal Access Token (scope: repo, workflow, gist)</label>
+      <div class="row">
+        <input type="password" id="ghToken" class="col" placeholder="ghp_xxxxxxxxxxxx" oninput="saveAccountSettings()" />
+        <button class="btn btn-sm" onclick="toggleMask('ghToken')">👁</button>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>Username GitHub</label>
+          <input type="text" id="ghUser" placeholder="Otomatis saat login..." oninput="saveAccountSettings()" />
+        </div>
+        <div>
+          <label>Nama Repo Live</label>
+          <input type="text" id="ghRepo" value="HasProject-Live" oninput="saveAccountSettings()" />
+        </div>
+      </div>
+      <label>Kunci Enkripsi AES-256 Gist (Otomatis)</label>
+      <div class="row">
+        <input type="password" id="aesKey" class="col" placeholder="Otomatis dibuat..." oninput="saveAccountSettings()" />
+        <button class="btn btn-sm" onclick="regenAesKey()">🎲 Baru</button>
+      </div>
+      <button id="btnAutoSetup" class="btn btn-primary btn-full" style="margin-top:12px;" onclick="runAutoSetup()">
+        ⚡ Login & Setup Otomatis Semua
+      </button>
+      <div id="setupLog" class="notice-box hidden"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🍪 Manajer Cookie Terpisah (6 GitHub Secrets)</span></div>
+      <div class="muted" style="margin-bottom:8px;">Tempel isi Netscape `cookies.txt` untuk platform yang membutuhkan, lalu tekan Simpan ke GitHub Secret.</div>
+      <div id="cookieManagerList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🎨 Tema Aplikasi (5 Pilihan)</span></div>
+      <div class="row-wrap" id="themeButtons">
+        <button class="chip" data-t="cyber" onclick="setTheme('cyber')">🔵 Api Cyber</button>
+        <button class="chip" data-t="bara" onclick="setTheme('bara')">🔴 Bara Merah</button>
+        <button class="chip" data-t="zamrud" onclick="setTheme('zamrud')">🟢 Zamrud Gelap</button>
+        <button class="chip" data-t="ungu" onclick="setTheme('ungu')">🟣 Ungu Neon</button>
+        <button class="chip" data-t="light" onclick="setTheme('light')">⚪ Light Pro</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Bottom Navigation -->
+<nav class="nav-bar">
+  <button class="nav-btn active" data-tab="studio" onclick="switchTab('studio')">
+    <span class="nav-ico">🎬</span><span>Studio</span>
+  </button>
+  <button class="nav-btn" data-tab="extractor" onclick="switchTab('extractor')">
+    <span class="nav-ico">🔍</span><span>Ekstraktor</span>
+  </button>
+  <button class="nav-btn" data-tab="process" onclick="switchTab('process')">
+    <span class="nav-ico">📊</span><span>Proses</span>
+  </button>
+  <button class="nav-btn" data-tab="account" onclick="switchTab('account')">
+    <span class="nav-ico">⚙️</span><span>Akun</span>
+  </button>
+</nav>
+
+<!-- Modal Hasil Tes Server -->
+<div id="probeModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="card-title" style="margin-bottom:6px;">
+      <span id="probeModalTitle">🧪 Tes Server GitHub Actions</span>
+      <button class="btn btn-sm" onclick="closeProbeModal()">✕</button>
+    </div>
+    <div id="probeProgressBox" class="notice-box">
+      Menyiapkan tes di runner terpisah (<code>probe-link.yml</code>)...
+    </div>
+    <div id="probeResultArea" class="hidden" style="margin-top:10px;">
+      <div id="probeStatusBanner" style="margin-bottom:8px;"></div>
+      <div id="probePills" class="row-wrap" style="margin-bottom:10px;"></div>
+      <div id="probeTextSnippetBox" class="notice-box hidden" style="margin-bottom:10px;"></div>
+      <label style="margin-top:4px;">Command Teruji (Siap Salin)</label>
+      <div class="row" style="align-items:flex-start;">
+        <pre id="probeCmdOut" class="cmd-box col" style="margin:0;"></pre>
+      </div>
+      <div style="margin-top:6px;">
+        <button class="btn btn-sm" onclick="copyText(document.getElementById('probeCmdOut').textContent)">📋 Salin Command Teruji</button>
+      </div>
+      <label style="margin-top:10px;">Rincian Skenario Otomatis</label>
+      <div id="probeStepsList" class="sub-card" style="margin-top:4px;"></div>
+
+      <div class="row" style="margin-top:14px;">
+        <button id="btnApplyProbe" class="btn btn-ok col" onclick="applyProbeWinner()">✅ Pakai Hasil Tes</button>
+        <button class="btn col" onclick="closeProbeModal()">Jangan Pakai</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Konfirmasi Bersihkan Semua -->
+<div id="clearModal" class="modal-backdrop">
+  <div class="modal-card" style="max-width:400px;">
+    <div class="card-title"><span>🧹 Bersihkan Semua Studio?</span></div>
+    <div class="muted" style="margin-bottom:14px;">
+      Semua URL, Stream Key, layer overlay, dan resep Tes Server di Studio akan dikosongkan. Preset tersimpan & akun GitHub tetap aman.
+    </div>
+    <div class="row">
+      <button class="btn btn-danger col" onclick="executeClearAll()">Ya, Bersihkan</button>
+      <button class="btn col" onclick="closeClearModal()">Batal</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const HAS_BRIDGE = typeof window.AndroidBridge !== 'undefined';
+
+const COOKIE_SECRETS = [
+  { key: 'YT_COOKIES', label: 'YouTube (YT_COOKIES)', hint: 'Wajib untuk YouTube Live/VOD dari IP Azure US' },
+  { key: 'COOKIE_TIKTOK', label: 'TikTok (COOKIE_TIKTOK)', hint: 'Opsional jika room TikTok meminta login' },
+  { key: 'COOKIE_X', label: 'Twitter / X (COOKIE_X)', hint: 'Opsional untuk siaran X/Broadcast privat' },
+  { key: 'COOKIE_KICK', label: 'Kick (COOKIE_KICK)', hint: 'Opsional untuk channel Kick terbatas' },
+  { key: 'COOKIE_IG', label: 'Instagram (COOKIE_IG)', hint: 'Opsional untuk IG Live' },
+  { key: 'COOKIE_CHZZK', label: 'CHZZK (COOKIE_CHZZK)', hint: 'Opsional untuk konten dewasa / 1080p CHZZK' }
+];
+
+let state = {
+  extraRtmp: [],
+  extraVideos: [],
+  probes: {
+    mainVideo: null,
+    sepAudio: null,
+    bgAudio: null,
+    imgOverlay: null,
+    txtOverlay: null,
+    swapVideo: null,
+    swapAudio: null
+  },
+  sessions: [],
+  selectedSessionIdx: -1
+};
+
+let activeProbeContext = null; // { targetKey, extraIdx, lastResult, pollingTimer, cancelled }
+
+function toast(msg) {
+  if (HAS_BRIDGE) window.AndroidBridge.toast(String(msg));
+  else alert(msg);
+}
+
+function copyText(txt) {
+  if (!txt) return toast('Tidak ada teks untuk disalin');
+  if (HAS_BRIDGE) window.AndroidBridge.copyToClipboard(txt);
+  else if (navigator.clipboard) navigator.clipboard.writeText(txt);
+}
+
+function toggleMask(id) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const pane = document.getElementById('tab-' + name);
+  if (pane) pane.classList.add('active');
+  const btn = document.querySelector(`.nav-btn[data-tab="${name}"]`);
+  if (btn) btn.classList.add('active');
+  if (name === 'process') renderSessions();
+}
+
+function setTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('hasstudio_theme', t);
+  document.querySelectorAll('#themeButtons .chip').forEach(c => {
+    c.classList.toggle('active', c.getAttribute('data-t') === t);
+  });
+}
+
+function randomKey(len = 32) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let out = '';
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+function regenAesKey() {
+  document.getElementById('aesKey').value = randomKey(32);
+  saveAccountSettings();
+  toast('Kunci enkripsi baru dibuat. Klik Setup Otomatis agar sinkron ke GitHub.');
+}
+
+function getAccount() {
+  return {
+    token: (document.getElementById('ghToken').value || '').trim(),
+    user: (document.getElementById('ghUser').value || '').trim(),
+    repo: (document.getElementById('ghRepo').value || 'HasProject-Live').trim(),
+    aesKey: (document.getElementById('aesKey').value || '').trim()
+  };
+}
+
+function saveAccountSettings() {
+  localStorage.setItem('hasstudio_account', JSON.stringify(getAccount()));
+}
+
+function loadAccountSettings() {
+  try {
+    const raw = localStorage.getItem('hasstudio_account') || localStorage.getItem('hasproject_account');
+    if (raw) {
+      const a = JSON.parse(raw);
+      document.getElementById('ghToken').value = a.token || '';
+      document.getElementById('ghUser').value = a.user || '';
+      document.getElementById('ghRepo').value = a.repo || 'HasProject-Live';
+      document.getElementById('aesKey').value = a.aesKey || randomKey(32);
+      return;
+    }
+  } catch (e) {}
+  document.getElementById('aesKey').value = randomKey(32);
+  saveAccountSettings();
+}
+
+/* ============ RTMP PRESETS (v4.9 FIXED) ============ */
+function applyRtmpPreset(kind) {
+  const inp = document.getElementById('rtmpUrl');
+  const ttNotice = document.getElementById('tiktokRtmpNotice');
+  ttNotice.classList.add('hidden');
+  if (kind === 'yt_rtmp') inp.value = 'rtmp://a.rtmp.youtube.com/live2';
+  else if (kind === 'yt_rtmps') inp.value = 'rtmps://a.rtmps.youtube.com/live2';
+  else if (kind === 'fb') inp.value = 'rtmps://live-api-s.facebook.com:443/rtmp/';
+  else if (kind === 'twitch') inp.value = 'rtmp://live.twitch.tv/app/';
+  else if (kind === 'kick') inp.value = 'rtmps://fa723fc1b171.global-contribute.live-video.net:443/app/';
+  else if (kind === 'tiktok') {
+    inp.value = '';
+    inp.placeholder = 'Tempel Server URL asli dari TikTok Live Studio...';
+    ttNotice.classList.remove('hidden');
+    toast('Tempel Server URL dinamis dari TikTok Live Studio');
+  }
+  onDraftChange();
+}
+
+function addExtraRtmp(url = '', key = '') {
+  state.extraRtmp.push({ url, key });
+  renderExtraRtmp();
+  onDraftChange();
+}
+
+function removeExtraRtmp(idx) {
+  state.extraRtmp.splice(idx, 1);
+  renderExtraRtmp();
+  onDraftChange();
+}
+
+function renderExtraRtmp() {
+  const box = document.getElementById('extraRtmpList');
+  box.innerHTML = '';
+  state.extraRtmp.forEach((r, i) => {
+    const div = document.createElement('div');
+    div.className = 'sub-card';
+    div.innerHTML = `
+      <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+        <span class="muted"><b>Tujuan RTMP #${i + 2}</b></span>
+        <button class="btn btn-danger btn-sm" onclick="removeExtraRtmp(${i})">Hapus</button>
+      </div>
+      <input type="text" value="${escapeHtml(r.url)}" placeholder="rtmp://..." oninput="state.extraRtmp[${i}].url=this.value;onDraftChange()" style="margin-bottom:6px;"/>
+      <input type="password" value="${escapeHtml(r.key)}" placeholder="Stream Key..." oninput="state.extraRtmp[${i}].key=this.value;onDraftChange()"/>
+    `;
+    box.appendChild(div);
+  });
+}
+
+/* ============ EXTRA VIDEOS (PiP) ============ */
+function addExtraVideo(v = null) {
+  state.extraVideos.push(v || {
+    url: '', mode: 'live', headerMode: 'auto', width: 420, x: 40, y: 40,
+    probeApplied: false, probeRecipe: null
+  });
+  renderExtraVideos();
+  onDraftChange();
+}
+
+function removeExtraVideo(idx) {
+  state.extraVideos.splice(idx, 1);
+  renderExtraVideos();
+  onDraftChange();
+}
+
+function renderExtraVideos() {
+  const box = document.getElementById('extraVideosList');
+  box.innerHTML = '';
+  state.extraVideos.forEach((ev, i) => {
+    const div = document.createElement('div');
+    div.className = 'sub-card';
+    const showBadge = ev.probeApplied && ev.probeRecipe ? 'show' : '';
+    const bTxt = ev.probeRecipe ? `✅ Resep Tes Server: ${ev.probeRecipe.engine} (${ev.probeRecipe.headerMode})` : '';
+    div.innerHTML = `
+      <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+        <span class="muted"><b>🎥 Video ${i + 2} (PiP)</b></span>
+        <button class="btn btn-danger btn-sm" onclick="removeExtraVideo(${i})">Hapus</button>
+      </div>
+      <div class="row">
+        <input type="text" class="col" value="${escapeHtml(ev.url)}" placeholder="URL Video PiP..."
+          oninput="state.extraVideos[${i}].url=this.value; state.extraVideos[${i}].probeApplied=false; state.extraVideos[${i}].probeRecipe=null; renderExtraVideos(); onDraftChange()"/>
+        <button class="btn btn-probe" onclick="startServerProbe('extraVideo', ${i})">🧪 Tes Server</button>
+      </div>
+      <div class="probe-badge ${showBadge}">
+        <span>${escapeHtml(bTxt)}</span>
+        <button class="btn btn-sm" onclick="state.extraVideos[${i}].probeApplied=false; state.extraVideos[${i}].probeRecipe=null; renderExtraVideos(); onDraftChange()">Reset</button>
+      </div>
+      <div class="grid3" style="margin-top:6px;">
+        <div><label>Lebar</label><input type="number" value="${ev.width || 420}" oninput="state.extraVideos[${i}].width=Number(this.value);onDraftChange()"/></div>
+        <div><label>X</label><input type="number" value="${ev.x || 40}" oninput="state.extraVideos[${i}].x=Number(this.value);onDraftChange()"/></div>
+        <div><label>Y</label><input type="number" value="${ev.y || 40}" oninput="state.extraVideos[${i}].y=Number(this.value);onDraftChange()"/></div>
+      </div>
+    `;
+    box.appendChild(div);
+  });
+}
+
+function toggleCustomHeaders() {
+  const m = document.getElementById('mainHeaderMode').value;
+  document.getElementById('customHeadersBox').classList.toggle('hidden', m !== 'custom');
+}
+
+function toggleTxtSource() {
+  const s = document.getElementById('txtSource').value;
+  document.getElementById('txtManualBox').classList.toggle('hidden', s !== 'manual');
+  document.getElementById('txtCloudBox').classList.toggle('hidden', s !== 'cloud');
+}
+
+/* ============ PROBE BADGE & AUTO-RESET ON URL EDIT ============ */
+function onUrlEdited(targetKey) {
+  // Otomatis reset resep Tes Server jika URL diubah agar resep lama tidak nyangkut
+  if (state.probes[targetKey]) {
+    state.probes[targetKey] = null;
+    updateProbeBadgeUI(targetKey);
+  }
+  onDraftChange();
+}
+
+function clearProbeRecipe(targetKey) {
+  state.probes[targetKey] = null;
+  updateProbeBadgeUI(targetKey);
+  onDraftChange();
+  toast('Resep Tes Server direset ke bawaan v4.8');
+}
+
+function updateProbeBadgeUI(targetKey) {
+  const badge = document.getElementById('probeBadge-' + targetKey);
+  const txt = document.getElementById('probeBadgeText-' + targetKey);
+  if (!badge || !txt) return;
+  const p = state.probes[targetKey];
+  if (p && p.applied && p.recipe) {
+    const r = p.recipe;
+    const desc = r.kind === 'image' || r.kind === 'text'
+      ? `✅ Resep Tes Server: ${r.headerMode === 'off' ? 'Polos' : 'Header Custom'}`
+      : `✅ Resep Tes Server: ${r.engine === 'streamlink' ? 'Streamlink' : 'FFmpeg'} • ${r.headerMode === 'off' ? 'Polos' : 'Header'}${r.useCookies ? ' • Cookie' : ''}`;
+    txt.textContent = desc;
+    badge.classList.add('show');
+  } else {
+    badge.classList.remove('show');
+  }
+}
+
+/* ============ COLLECT & APPLY STUDIO CONFIG ============ */
+function collectStudioConfig() {
+  const mkProbe = (k) => {
+    const p = state.probes[k];
+    return (p && p.applied && p.recipe) ? { probeApplied: true, probeRecipe: p.recipe } : { probeApplied: false, probeRecipe: null };
+  };
+  return {
+    version: '4.9',
+    ts: Math.floor(Date.now() / 1000),
+    rtmpUrl: document.getElementById('rtmpUrl').value.trim(),
+    streamKey: document.getElementById('streamKey').value.trim(),
+    extraRtmp: state.extraRtmp,
+    video: Object.assign({
+      url: document.getElementById('mainVideoUrl').value.trim(),
+      mode: document.getElementById('mainVideoMode').value,
+      headerMode: document.getElementById('mainHeaderMode').value,
+      quality: document.getElementById('mainQuality').value,
+      headers: {
+        Referer: document.getElementById('hdrReferer').value.trim(),
+        Origin: document.getElementById('hdrOrigin').value.trim(),
+        'User-Agent': document.getElementById('hdrUA').value.trim()
+      }
+    }, mkProbe('mainVideo')),
+    sepAudio: Object.assign({
+      url: document.getElementById('sepAudioUrl').value.trim(),
+      headerMode: 'auto'
+    }, mkProbe('sepAudio')),
+    extraVideos: state.extraVideos,
+    bgAudio: Object.assign({
+      enabled: document.getElementById('bgAudioEnabled').checked,
+      url: document.getElementById('bgAudioUrl').value.trim(),
+      volume: parseFloat(document.getElementById('bgAudioVol').value) || 0.35,
+      headerMode: document.getElementById('bgHeaderMode').value,
+      loop: document.getElementById('bgAudioLoop').checked
+    }, mkProbe('bgAudio')),
+    imageOverlay: Object.assign({
+      enabled: document.getElementById('imgEnabled').checked,
+      url: document.getElementById('imgUrl').value.trim(),
+      width: parseInt(document.getElementById('imgW').value, 10) || 180,
+      x: parseInt(document.getElementById('imgX').value, 10) || 30,
+      y: parseInt(document.getElementById('imgY').value, 10) || 30,
+      opacity: parseFloat(document.getElementById('imgOpacity').value) || 1.0
+    }, mkProbe('imgOverlay')),
+    textOverlay: Object.assign({
+      enabled: document.getElementById('txtEnabled').checked,
+      source: document.getElementById('txtSource').value,
+      text: document.getElementById('txtContent').value,
+      cloudUrl: document.getElementById('txtCloudUrl').value.trim(),
+      fontSize: parseInt(document.getElementById('txtSize').value, 10) || 34,
+      color: document.getElementById('txtColor').value.trim() || '#FFFFFF',
+      x: parseInt(document.getElementById('txtX').value, 10) || 40,
+      y: parseInt(document.getElementById('txtY').value, 10) || 40,
+      running: document.getElementById('txtRunning').checked,
+      speed: parseInt(document.getElementById('txtSpeed').value, 10) || 90
+    }, mkProbe('txtOverlay')),
+    encodeMode: document.getElementById('encodeMode').value,
+    resolution: document.getElementById('outRes').value,
+    fps: document.getElementById('outFps').value,
+    videoBitrate: document.getElementById('outVbit').value,
+    audioBitrate: '128k',
+    preset: document.getElementById('outPreset').value,
+    colorEq: {
+      enabled: document.getElementById('eqEnabled').checked,
+      brightness: parseFloat(document.getElementById('eqBright').value) || 0,
+      contrast: parseFloat(document.getElementById('eqContrast').value) || 1,
+      saturation: parseFloat(document.getElementById('eqSat').value) || 1
+    }
+  };
+}
+
+function applyStudioConfig(c) {
+  if (!c) return;
+  document.getElementById('rtmpUrl').value = c.rtmpUrl || '';
+  document.getElementById('streamKey').value = c.streamKey || '';
+  state.extraRtmp = Array.isArray(c.extraRtmp) ? c.extraRtmp : [];
+  renderExtraRtmp();
+
+  const v = c.video || {};
+  document.getElementById('mainVideoUrl').value = v.url || '';
+  document.getElementById('mainVideoMode').value = v.mode || 'live';
+  document.getElementById('mainHeaderMode').value = v.headerMode || 'auto';
+  document.getElementById('mainQuality').value = v.quality || 'best';
+  document.getElementById('hdrReferer').value = (v.headers && v.headers.Referer) || '';
+  document.getElementById('hdrOrigin').value = (v.headers && v.headers.Origin) || '';
+  document.getElementById('hdrUA').value = (v.headers && v.headers['User-Agent']) || '';
+  state.probes.mainVideo = v.probeApplied && v.probeRecipe ? { applied: true, recipe: v.probeRecipe } : null;
+
+  const sa = c.sepAudio || {};
+  document.getElementById('sepAudioUrl').value = sa.url || '';
+  state.probes.sepAudio = sa.probeApplied && sa.probeRecipe ? { applied: true, recipe: sa.probeRecipe } : null;
+
+  state.extraVideos = Array.isArray(c.extraVideos) ? c.extraVideos : [];
+  renderExtraVideos();
+
+  const bg = c.bgAudio || {};
+  document.getElementById('bgAudioEnabled').checked = !!bg.enabled;
+  document.getElementById('bgAudioUrl').value = bg.url || '';
+  document.getElementById('bgAudioVol').value = bg.volume ?? 0.35;
+  document.getElementById('bgHeaderMode').value = bg.headerMode || 'auto';
+  document.getElementById('bgAudioLoop').checked = bg.loop !== false;
+  state.probes.bgAudio = bg.probeApplied && bg.probeRecipe ? { applied: true, recipe: bg.probeRecipe } : null;
+
+  const im = c.imageOverlay || {};
+  document.getElementById('imgEnabled').checked = !!im.enabled;
+  document.getElementById('imgUrl').value = im.url || '';
+  document.getElementById('imgW').value = im.width ?? 180;
+  document.getElementById('imgX').value = im.x ?? 30;
+  document.getElementById('imgY').value = im.y ?? 30;
+  document.getElementById('imgOpacity').value = im.opacity ?? 1.0;
+  state.probes.imgOverlay = im.probeApplied && im.probeRecipe ? { applied: true, recipe: im.probeRecipe } : null;
+
+  const tx = c.textOverlay || {};
+  document.getElementById('txtEnabled').checked = !!tx.enabled;
+  document.getElementById('txtSource').value = tx.source || 'manual';
+  document.getElementById('txtContent').value = tx.text || '';
+  document.getElementById('txtCloudUrl').value = tx.cloudUrl || '';
+  document.getElementById('txtSize').value = tx.fontSize ?? 34;
+  document.getElementById('txtColor').value = tx.color || '#FFFFFF';
+  document.getElementById('txtX').value = tx.x ?? 40;
+  document.getElementById('txtY').value = tx.y ?? 40;
+  document.getElementById('txtRunning').checked = !!tx.running;
+  document.getElementById('txtSpeed').value = tx.speed ?? 90;
+  state.probes.txtOverlay = tx.probeApplied && tx.probeRecipe ? { applied: true, recipe: tx.probeRecipe } : null;
+
+  document.getElementById('encodeMode').value = c.encodeMode || 'copy';
+  document.getElementById('outRes').value = c.resolution || 'source';
+  document.getElementById('outFps').value = c.fps || 'source';
+  document.getElementById('outVbit').value = c.videoBitrate || '4500k';
+  document.getElementById('outPreset').value = c.preset || 'superfast';
+
+  const eq = c.colorEq || {};
+  document.getElementById('eqEnabled').checked = !!eq.enabled;
+  document.getElementById('eqBright').value = eq.brightness ?? 0;
+  document.getElementById('eqContrast').value = eq.contrast ?? 1;
+  document.getElementById('eqSat').value = eq.saturation ?? 1;
+
+  toggleCustomHeaders();
+  toggleTxtSource();
+  ['mainVideo', 'sepAudio', 'bgAudio', 'imgOverlay', 'txtOverlay'].forEach(updateProbeBadgeUI);
+  updateCommandPreview();
+}
+
+function onDraftChange() {
+  const cfg = collectStudioConfig();
+  localStorage.setItem('hasstudio_draft_v49', JSON.stringify(cfg));
+  updateCommandPreview();
+}
+
+function updateCommandPreview() {
+  const c = collectStudioConfig();
+  const u = c.video.url || '<URL_SUMBER>';
+  const out = c.rtmpUrl ? `${c.rtmpUrl.replace(/\/$/, '')}/${c.streamKey ? '<STREAM_KEY>' : ''}` : '<RTMP_URL>/<STREAM_KEY>';
+  const lines = [];
+  const pr = c.video.probeApplied && c.video.probeRecipe ? c.video.probeRecipe : null;
+
+  let srcRef = `'${u}'`;
+  const isDirect = /\.(m3u8|mp4|mkv|flv|ts)(\?|$)/i.test(u);
+  if ((pr && pr.extractor === 'yt-dlp') || (!pr && !isDirect && u.startsWith('http'))) {
+    let yt = 'yt-dlp --js-runtimes node';
+    if (pr && pr.useImpersonate) yt += ' --impersonate chrome';
+    if (pr && pr.ytClient) yt += ` --extractor-args 'youtube:player_client=${pr.ytClient}'`;
+    if (pr && pr.useCookies) yt += ` --cookies ${(pr.cookieSecret || 'cookies').toLowerCase()}.txt`;
+    yt += ` -f 'b[protocol*=m3u8]/b' -g '${u}'`;
+    lines.push(`MEDIA_URL=$(${yt})`);
+    srcRef = '"$MEDIA_URL"';
+  }
+
+  const useSL = pr ? (pr.engine === 'streamlink' && c.video.mode !== 'vod') : (c.video.mode !== 'vod' && (u.includes('.m3u8') || !isDirect));
+  const hasOv = (c.imageOverlay.enabled && c.imageOverlay.url) || (c.textOverlay.enabled) || c.bgAudio.enabled || c.extraVideos.length > 0 || c.colorEq.enabled || !!c.sepAudio.url;
+  const effMode = (hasOv && c.encodeMode === 'copy') ? 'encode' : c.encodeMode;
+
+  let encFlags = '-c copy';
+  if (effMode === 'encode') {
+    encFlags = `-c:v libx264 -preset ${c.preset} -tune zerolatency -b:v ${c.videoBitrate} -c:a aac -b:a 128k`;
+    if (c.resolution !== 'source') encFlags = `-vf scale=${c.resolution === '1080p' ? '1920:1080' : c.resolution === '720p' ? '1280:720' : '854:480'} ` + encFlags;
+    if (c.fps !== 'source') encFlags = `-r ${c.fps} ` + encFlags;
+  }
+
+  if (useSL) {
+    lines.push(`streamlink --stdout --stream-segment-threads 4 --ringbuffer-size 32M ${srcRef} best \\`);
+    lines.push(`  | ffmpeg -re -i pipe:0 ${encFlags} -f flv '${out}'`);
+  } else {
+    const loopFlag = c.video.mode === 'vod' ? '-stream_loop -1 ' : '-reconnect 1 -reconnect_streamed 1 ';
+    lines.push(`ffmpeg -re ${loopFlag}-i ${srcRef} ${encFlags} -f flv '${out}'`);
+  }
+  document.getElementById('cmdPreview').textContent = lines.join('\n');
+}
+
+/* ============ LOCAL PRESETS & CLEAR ALL ============ */
+function getPresets() {
+  try {
+    return JSON.parse(localStorage.getItem('hasstudio_presets') || localStorage.getItem('hasproject_presets') || '{}');
+  } catch (e) { return {}; }
+}
+
+function renderPresetsSelect() {
+  const sel = document.getElementById('presetSelect');
+  const presets = getPresets();
+  const names = Object.keys(presets);
+  sel.innerHTML = names.length
+    ? names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')
+    : '<option value="">-- Belum ada Preset --</option>';
+}
+
+function saveCurrentPreset() {
+  const name = prompt('Nama Preset Studio:');
+  if (!name || !name.trim()) return;
+  const presets = getPresets();
+  presets[name.trim()] = collectStudioConfig();
+  localStorage.setItem('hasstudio_presets', JSON.stringify(presets));
+  renderPresetsSelect();
+  document.getElementById('presetSelect').value = name.trim();
+  toast('Preset "' + name.trim() + '" tersimpan lokal');
+}
+
+function loadSelectedPreset() {
+  const n = document.getElementById('presetSelect').value;
+  const presets = getPresets();
+  if (!n || !presets[n]) return toast('Pilih preset terlebih dahulu');
+  applyStudioConfig(presets[n]);
+  onDraftChange();
+  toast('Preset "' + n + '" dimuat');
+}
+
+function deleteSelectedPreset() {
+  const n = document.getElementById('presetSelect').value;
+  const presets = getPresets();
+  if (!n || !presets[n]) return;
+  if (!confirm('Hapus preset "' + n + '"?')) return;
+  delete presets[n];
+  localStorage.setItem('hasstudio_presets', JSON.stringify(presets));
+  renderPresetsSelect();
+  toast('Preset dihapus');
+}
+
+function confirmClearAll() {
+  document.getElementById('clearModal').classList.add('open');
+}
+function closeClearModal() {
+  document.getElementById('clearModal').classList.remove('open');
+}
+function executeClearAll() {
+  closeClearModal();
+  applyStudioConfig({
+    rtmpUrl: '', streamKey: '', extraRtmp: [],
+    video: { url: '', mode: 'live', headerMode: 'auto', quality: 'best', headers: {} },
+    sepAudio: { url: '' }, extraVideos: [],
+    bgAudio: { enabled: false, url: '', volume: 0.35, headerMode: 'auto', loop: true },
+    imageOverlay: { enabled: false, url: '', width: 180, x: 30, y: 30, opacity: 1.0 },
+    textOverlay: { enabled: false, source: 'manual', text: '', cloudUrl: '', fontSize: 34, color: '#FFFFFF', x: 40, y: 40, running: false, speed: 90 },
+    encodeMode: 'copy', resolution: 'source', fps: 'source', videoBitrate: '4500k', preset: 'superfast',
+    colorEq: { enabled: false, brightness: 0, contrast: 1, saturation: 1 }
+  });
+  localStorage.removeItem('hasstudio_draft_v49');
+  toast('Studio berhasil dibersihkan');
+}
+
+/* ============ GITHUB API HELPERS ============ */
+async function ghFetch(path, opts = {}) {
+  const acc = getAccount();
+  if (!acc.token) throw new Error('Token GitHub belum diisi di tab Akun');
+  const url = path.startsWith('http') ? path : ('https://api.github.com' + path);
+  const headers = Object.assign({
+    'Authorization': 'Bearer ' + acc.token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  }, opts.headers || {});
+  const res = await fetch(url, Object.assign({}, opts, { headers }));
+  const txt = await res.text();
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : {}; } catch (e) { data = { raw: txt }; }
+  if (!res.ok) {
+    const err = new Error((data && data.message) ? `GitHub ${res.status}: ${data.message}` : `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function toBase64Utf8(str) {
+  return btoa(unescape(encodeURIComponent(str)));
+}
+
+async function uploadRepoFile(owner, repo, filePath, content, commitMsg) {
+  let sha = undefined;
+  try {
+    const existing = await ghFetch(`/repos/${owner}/${repo}/contents/${filePath}`);
+    sha = existing.sha;
+  } catch (e) {
+    if (e.status !== 404) throw e;
+  }
+  const body = { message: commitMsg, content: toBase64Utf8(content) };
+  if (sha) body.sha = sha;
+  await ghFetch(`/repos/${owner}/${repo}/contents/${filePath}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
+async function uploadRepoSecret(owner, repo, secretName, secretVal) {
+  if (!HAS_BRIDGE) throw new Error('Enkripsi secret hanya berjalan di APK Android');
+  const pk = await ghFetch(`/repos/${owner}/${repo}/actions/secrets/public-key`);
+  const enc = window.AndroidBridge.encryptGithubSecret(pk.key, secretVal);
+  if (!enc || enc.startsWith('ERR:')) throw new Error('Gagal enkripsi Secret: ' + enc);
+  await ghFetch(`/repos/${owner}/${repo}/actions/secrets/${secretName}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ encrypted_value: enc, key_id: pk.key_id })
+  });
+}
+
+function aesEncrypt(obj) {
+  const acc = getAccount();
+  if (!acc.aesKey) throw new Error('Kunci enkripsi belum ada');
+  if (!HAS_BRIDGE) return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+  const out = window.AndroidBridge.encryptAesGcm(JSON.stringify(obj), acc.aesKey);
+  if (!out || out.startsWith('ERR:')) throw new Error('AES Encrypt error: ' + out);
+  return out;
+}
+
+function aesDecrypt(b64) {
+  const acc = getAccount();
+  if (!HAS_BRIDGE) return JSON.parse(decodeURIComponent(escape(atob(b64))));
+  const out = window.AndroidBridge.decryptAesGcm(b64, acc.aesKey);
+  if (!out || out.startsWith('ERR:')) throw new Error('AES Decrypt error: ' + out);
+  return JSON.parse(out);
+}
+
+/* ============ AUTO SETUP (LIVE + PROBE WORKFLOWS) ============ */
+async function ensureProbeFilesUploaded(owner, repo) {
+  const needFiles = [
+    ['.github/workflows/probe-link.yml', 'templates/probe-link.yml'],
+    ['scripts/probe_link.py', 'templates/probe_link.py']
+  ];
+  for (const [repoPath, assetPath] of needFiles) {
+    try {
+      await ghFetch(`/repos/${owner}/${repo}/contents/${repoPath}`);
+    } catch (e) {
+      if (e.status === 404) {
+        const content = HAS_BRIDGE ? window.AndroidBridge.readAsset(assetPath) : '';
+        if (!content) throw new Error('Template ' + assetPath + ' tidak ditemukan di APK');
+        await uploadRepoFile(owner, repo, repoPath, content, 'HasStudio v4.9: auto-install ' + repoPath);
+      } else {
+        throw e;
+      }
+    }
+  }
+}
+
+async function runAutoSetup() {
+  const logBox = document.getElementById('setupLog');
+  logBox.classList.remove('hidden');
+  const setLog = (m) => { logBox.innerHTML = m; };
+  try {
+    setLog('⏳ Memverifikasi Token GitHub...');
+    const me = await ghFetch('/user');
+    document.getElementById('ghUser').value = me.login;
+    saveAccountSettings();
+    const acc = getAccount();
+
+    setLog(`⏳ Mengecek repositori <b>${acc.user}/${acc.repo}</b>...`);
+    try {
+      await ghFetch(`/repos/${acc.user}/${acc.repo}`);
+    } catch (e) {
+      if (e.status === 404) {
+        setLog(`⏳ Membuat repositori baru <b>${acc.repo}</b>...`);
+        await ghFetch('/user/repos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: acc.repo, private: false, auto_init: true, description: 'HasStudio Cloud Live Runner' })
+        });
+        await new Promise(r => setTimeout(r, 1500));
+      } else throw e;
+    }
+
+    setLog('⏳ Mengenkripsi & menyimpan Secret <code>HAS_SECRET_KEY</code> + <code>HAS_GIST_TOKEN</code>...');
+    await uploadRepoSecret(acc.user, acc.repo, 'HAS_SECRET_KEY', acc.aesKey);
+    await uploadRepoSecret(acc.user, acc.repo, 'HAS_GIST_TOKEN', acc.token);
+
+    const files = [
+      ['.github/workflows/live.yml', 'templates/live.yml'],
+      ['scripts/watchdog.py', 'templates/watchdog.py'],
+      ['.github/workflows/probe-link.yml', 'templates/probe-link.yml'],
+      ['scripts/probe_link.py', 'templates/probe_link.py']
+    ];
+    for (const [rp, ap] of files) {
+      setLog(`⏳ Mengunggah <code>${rp}</code>...`);
+      const content = HAS_BRIDGE ? window.AndroidBridge.readAsset(ap) : '';
+      if (!content) throw new Error('Asset ' + ap + ' kosong');
+      await uploadRepoFile(acc.user, acc.repo, rp, content, 'HasStudio v4.9 Setup: ' + rp);
+    }
+
+    setLog(`✅ <b>Setup Otomatis Selesai!</b><br>Repo: <code>${acc.user}/${acc.repo}</code><br>Terpasang: <code>live.yml</code>, <code>watchdog.py</code>, <code>probe-link.yml</code>, dan <code>probe_link.py</code>.`);
+    toast('HasStudio v4.9 siap digunakan!');
+  } catch (e) {
+    setLog('❌ Gagal Setup: ' + escapeHtml(e.message));
+  }
+}
+
+/* ============ 6 SEPARATE COOKIE SECRETS ============ */
+function renderCookieManager() {
+  const box = document.getElementById('cookieManagerList');
+  box.innerHTML = '';
+  const savedStatus = JSON.parse(localStorage.getItem('hasstudio_cookie_status') || '{}');
+  COOKIE_SECRETS.forEach(c => {
+    const st = savedStatus[c.key] ? `<span class="pill pill-ok">Tersimpan (${savedStatus[c.key]})</span>` : '<span class="pill">Belum diunggah</span>';
+    const div = document.createElement('div');
+    div.className = 'sub-card';
+    div.innerHTML = `
+      <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+        <b>${c.label}</b>
+        <span id="ckStatus-${c.key}">${st}</span>
+      </div>
+      <div class="muted" style="margin-bottom:6px;">${c.hint}</div>
+      <textarea id="ckInput-${c.key}" placeholder="Tempel Netscape cookies.txt untuk ${c.key}..."></textarea>
+      <div class="row" style="margin-top:6px;">
+        <button class="btn btn-primary btn-sm" onclick="uploadPlatformCookie('${c.key}')">⬆️ Simpan ke Secret ${c.key}</button>
+      </div>
+    `;
+    box.appendChild(div);
+  });
+}
+
+async function uploadPlatformCookie(secretKey) {
+  const val = (document.getElementById('ckInput-' + secretKey).value || '').trim();
+  if (!val) return toast('Tempel isi cookie terlebih dahulu');
+  const acc = getAccount();
+  if (!acc.token || !acc.user) return toast('Login & Setup di tab Akun terlebih dahulu');
+  try {
+    toast('Mengunggah ' + secretKey + '...');
+    await uploadRepoSecret(acc.user, acc.repo, secretKey, val);
+    const st = JSON.parse(localStorage.getItem('hasstudio_cookie_status') || '{}');
+    st[secretKey] = new Date().toLocaleDateString('id-ID');
+    localStorage.setItem('hasstudio_cookie_status', JSON.stringify(st));
+    document.getElementById('ckInput-' + secretKey).value = '';
+    renderCookieManager();
+    toast('✅ ' + secretKey + ' berhasil disimpan di GitHub Secrets!');
+  } catch (e) {
+    toast('Gagal upload cookie: ' + e.message);
+  }
+}
+
+/* ============ GO LIVE & SESSION MANAGER ============ */
+function loadSessions() {
+  try { state.sessions = JSON.parse(localStorage.getItem('hasstudio_sessions') || '[]'); }
+  catch (e) { state.sessions = []; }
+}
+function saveSessions() {
+  localStorage.setItem('hasstudio_sessions', JSON.stringify(state.sessions.slice(0, 15)));
+}
+
+async function startGoLive() {
+  const acc = getAccount();
+  if (!acc.token || !acc.user) return toast('Login & Setup Otomatis dulu di tab Akun!');
+  const cfg = collectStudioConfig();
+  if (!cfg.rtmpUrl) return toast('URL Server RTMP belum diisi');
+  if (!cfg.video.url) return toast('URL Video Utama belum diisi');
+
+  const btn = document.getElementById('btnGoLive');
+  btn.disabled = true;
+  btn.textContent = '⏳ Memulai Runner GitHub...';
+  try {
+    const encCfg = aesEncrypt(cfg);
+    const gist = await ghFetch('/gists', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        description: 'HasStudio Live Session',
+        public: false,
+        files: {
+          'config.enc': { content: encCfg },
+          'stop.flag': { content: 'RUN' },
+          'swap.enc': { content: 'NONE' }
+        }
+      })
+    });
+    const sessionId = 'live-' + Date.now().toString(36);
+    await ghFetch(`/repos/${acc.user}/${acc.repo}/actions/workflows/live.yml/dispatches`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main', inputs: { gist_id: gist.id, session_id: sessionId } })
+    });
+
+    state.sessions.unshift({
+      id: sessionId,
+      gistId: gist.id,
+      title: cfg.video.url.slice(0, 48),
+      startedAt: new Date().toLocaleTimeString('id-ID'),
+      state: 'STARTING',
+      detail: 'Runner menyala...'
+    });
+    state.selectedSessionIdx = 0;
+    saveSessions();
+    toast('🚀 GO LIVE dikirim! Memantau di tab Proses.');
+    switchTab('process');
+    setTimeout(refreshAllSessions, 4000);
+  } catch (e) {
+    toast('Gagal GO LIVE: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🚀 GO LIVE SEKARANG';
+  }
+}
+
+function renderSessions() {
+  const box = document.getElementById('sessionsList');
+  if (!state.sessions.length) {
+    box.innerHTML = '<div class="muted">Belum ada sesi live. Klik GO LIVE di tab Studio.</div>';
+    document.getElementById('selectedSessionHint').textContent = 'Belum ada sesi aktif.';
+    return;
+  }
+  if (state.selectedSessionIdx < 0 || state.selectedSessionIdx >= state.sessions.length) {
+    state.selectedSessionIdx = 0;
+  }
+  const sel = state.sessions[state.selectedSessionIdx];
+  document.getElementById('selectedSessionHint').innerHTML = `Target Ganti Sumber: <b>${escapeHtml(sel.id)}</b> (${escapeHtml(sel.state)})`;
+
+  box.innerHTML = state.sessions.map((s, idx) => {
+    const pillCls = s.state === 'LIVE' ? 'pill-ok' : (s.state === 'STOPPED' ? 'pill' : 'pill-warn');
+    return `
+      <div class="session-item ${idx === state.selectedSessionIdx ? 'selected' : ''}" onclick="state.selectedSessionIdx=${idx};renderSessions()">
+        <div class="row" style="justify-content:space-between;">
+          <b>${escapeHtml(s.id)}</b>
+          <span class="pill ${pillCls}">${escapeHtml(s.state)}</span>
+        </div>
+        <div class="muted" style="margin:4px 0;word-break:break-all;">${escapeHtml(s.title)}</div>
+        <div class="muted">Mulai ${escapeHtml(s.startedAt)} • ${escapeHtml(s.detail || '')}</div>
+        <div class="row-wrap" style="margin-top:8px;">
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();stopSession(${idx})">⏹ STOP</button>
+          <button class="btn btn-sm" onclick="event.stopPropagation();openActionsPage()">🌐 Log Actions</button>
+          <button class="btn btn-sm" onclick="event.stopPropagation();removeSessionLocal(${idx})">🗑 Hapus List</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function refreshAllSessions() {
+  for (let i = 0; i < Math.min(state.sessions.length, 5); i++) {
+    const s = state.sessions[i];
+    if (s.state === 'STOPPED') continue;
+    try {
+      const g = await ghFetch('/gists/' + s.gistId);
+      if (g.files && g.files['status.enc'] && g.files['status.enc'].content) {
+        const st = aesDecrypt(g.files['status.enc'].content);
+        s.state = st.state || s.state;
+        s.detail = st.detail || '';
+      }
+    } catch (e) {}
+  }
+  saveSessions();
+  renderSessions();
+}
+
+async function stopSession(idx) {
+  const s = state.sessions[idx];
+  if (!s) return;
+  try {
+    await ghFetch('/gists/' + s.gistId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files: { 'stop.flag': { content: 'STOP' } } })
+    });
+    s.state = 'STOPPING';
+    s.detail = 'Sinyal STOP dikirim';
+    saveSessions();
+    renderSessions();
+    toast('Sinyal STOP dikirim ke sesi ' + s.id);
+  } catch (e) {
+    toast('Gagal STOP: ' + e.message);
+  }
+}
+
+function removeSessionLocal(idx) {
+  state.sessions.splice(idx, 1);
+  saveSessions();
+  renderSessions();
+}
+
+function openActionsPage() {
+  const acc = getAccount();
+  const u = `https://github.com/${acc.user}/${acc.repo}/actions`;
+  if (HAS_BRIDGE) window.AndroidBridge.openExternalUrl(u);
+  else window.open(u, '_blank');
+}
+
+/* ============ HOT-SWAP GANTI SUMBER LIVE (v4.9 PROBE COMPATIBLE) ============ */
+async function applyHotSwap() {
+  const s = state.sessions[state.selectedSessionIdx];
+  if (!s) return toast('Pilih sesi live terlebih dahulu');
+  const vUrl = document.getElementById('swapVideoUrl').value.trim();
+  const aUrl = document.getElementById('swapAudioUrl').value.trim();
+  if (!vUrl) return toast('Isi Link Video Utama Pengganti terlebih dahulu');
+
+  const pV = state.probes.swapVideo;
+  const pA = state.probes.swapAudio;
+
+  const swapPayload = {
+    ts: Math.floor(Date.now() / 1000),
+    video: {
+      url: vUrl,
+      mode: document.getElementById('swapVideoMode').value,
+      headerMode: document.getElementById('swapHeaderMode').value,
+      quality: document.getElementById('mainQuality').value,
+      probeApplied: !!(pV && pV.applied && pV.recipe),
+      probeRecipe: (pV && pV.applied && pV.recipe) ? pV.recipe : null
+    },
+    sepAudio: {
+      url: aUrl,
+      headerMode: 'auto',
+      probeApplied: !!(pA && pA.applied && pA.recipe),
+      probeRecipe: (pA && pA.applied && pA.recipe) ? pA.recipe : null
+    }
+  };
+
+  try {
+    const enc = aesEncrypt(swapPayload);
+    await ghFetch('/gists/' + s.gistId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files: { 'swap.enc': { content: enc } } })
+    });
+    toast('⚡ Perintah Ganti Sumber Live terkirim! Watchdog akan memuat dalam ~6 detik.');
+  } catch (e) {
+    toast('Gagal Ganti Sumber: ' + e.message);
+  }
+}
+
+async function pushAllStudioLayers() {
+  const s = state.sessions[state.selectedSessionIdx];
+  if (!s) return toast('Pilih sesi live terlebih dahulu');
+  try {
+    const cfg = collectStudioConfig();
+    const enc = aesEncrypt(cfg);
+    await ghFetch('/gists/' + s.gistId, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files: { 'config.enc': { content: enc } } })
+    });
+    toast('🔄 Semua Layer Studio (termasuk resep Tes Server aktif) diterapkan ke sesi live!');
+  } catch (e) {
+    toast('Gagal kirim layer Studio: ' + e.message);
+  }
+}
+
+/* ============ 🧪 TES SERVER OTOMATIS (SEPARATE probe-link.yml) ============ */
+function resolveProbeTargetInput(targetKey, extraIdx) {
+  if (targetKey === 'mainVideo') return { url: document.getElementById('mainVideoUrl').value.trim(), kind: 'video', label: 'Video Utama' };
+  if (targetKey === 'sepAudio') return { url: document.getElementById('sepAudioUrl').value.trim(), kind: 'audio', label: 'Audio Terpisah' };
+  if (targetKey === 'bgAudio') return { url: document.getElementById('bgAudioUrl').value.trim(), kind: 'audio', label: 'Audio BG Mandiri' };
+  if (targetKey === 'imgOverlay') return { url: document.getElementById('imgUrl').value.trim(), kind: 'image', label: 'Overlay Gambar' };
+  if (targetKey === 'txtOverlay') return { url: document.getElementById('txtCloudUrl').value.trim(), kind: 'text', label: 'Overlay Teks Cloud' };
+  if (targetKey === 'swapVideo') return { url: document.getElementById('swapVideoUrl').value.trim(), kind: 'video', label: 'Ganti Video Utama' };
+  if (targetKey === 'swapAudio') return { url: document.getElementById('swapAudioUrl').value.trim(), kind: 'audio', label: 'Ganti Audio Terpisah' };
+  if (targetKey === 'extraVideo' && state.extraVideos[extraIdx]) {
+    return { url: (state.extraVideos[extraIdx].url || '').trim(), kind: 'video', label: `Video ${extraIdx + 2} (PiP)` };
+  }
+  if (targetKey === 'extractor') return { url: document.getElementById('extUrl').value.trim(), kind: 'video', label: 'Ekstraktor' };
+  return { url: '', kind: 'video', label: 'Link' };
+}
+
+async function getOrCreateProbeGist(encReq) {
+  const savedId = localStorage.getItem('hasstudio_probe_gist_id') || '';
+  if (savedId) {
+    try {
+      await ghFetch('/gists/' + savedId, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          files: {
+            'probe_req.enc': { content: encReq },
+            'probe_res.enc': { content: 'PENDING' }
+          }
+        })
+      });
+      return savedId;
+    } catch (e) {
+      localStorage.removeItem('hasstudio_probe_gist_id');
+    }
+  }
+  const g = await ghFetch('/gists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      description: 'HasStudio Server Probe Cache (Reusable)',
+      public: false,
+      files: {
+        'probe_req.enc': { content: encReq },
+        'probe_res.enc': { content: 'PENDING' }
+      }
+    })
+  });
+  localStorage.setItem('hasstudio_probe_gist_id', g.id);
+  return g.id;
+}
+
+async function startServerProbe(targetKey, extraIdx = -1) {
+  const acc = getAccount();
+  if (!acc.token || !acc.user) return toast('Login & Setup Otomatis dulu di tab Akun!');
+  const info = resolveProbeTargetInput(targetKey, extraIdx);
+  if (!info.url) return toast('Tempel URL pada ' + info.label + ' terlebih dahulu');
+
+  if (activeProbeContext && activeProbeContext.pollingTimer) {
+    clearInterval(activeProbeContext.pollingTimer);
+  }
+  const probeId = 'prb-' + Date.now().toString(36);
+  activeProbeContext = { targetKey, extraIdx, probeId, lastResult: null, pollingTimer: null, cancelled: false, startMs: Date.now() };
+
+  document.getElementById('probeModalTitle').textContent = '🧪 Tes Server — ' + info.label;
+  document.getElementById('probeResultArea').classList.add('hidden');
+  const prog = document.getElementById('probeProgressBox');
+  prog.classList.remove('hidden');
+  prog.innerHTML = '⏳ Memeriksa workflow <code>probe-link.yml</code> di repo...';
+  document.getElementById('probeModal').classList.add('open');
+
+  try {
+    // Pengaman: otomatis unggah probe-link.yml & probe_link.py jika belum ada
+    await ensureProbeFilesUploaded(acc.user, acc.repo);
+
+    prog.innerHTML = '⏳ Mengenkripsi URL (AES-256) & memicu runner terpisah...';
+    const encReq = aesEncrypt({
+      probe_id: probeId,
+      url: info.url,
+      kind: info.kind,
+      quality: document.getElementById('mainQuality').value || 'best',
+      ts: Math.floor(Date.now() / 1000)
+    });
+    const gistId = await getOrCreateProbeGist(encReq);
+
+    await ghFetch(`/repos/${acc.user}/${acc.repo}/actions/workflows/probe-link.yml/dispatches`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main', inputs: { gist_id: gistId, probe_id: probeId } })
+    });
+
+    prog.innerHTML = '⏳ Runner GitHub sedang menguji semua skenario otomatis (biasanya ~30–45 detik). Live aktif tidak terganggu...';
+
+    const pollFn = async () => {
+      if (!activeProbeContext || activeProbeContext.cancelled || activeProbeContext.probeId !== probeId) return;
+      const elapsed = Math.floor((Date.now() - activeProbeContext.startMs) / 1000);
+      prog.innerHTML = `⏳ Runner sedang menguji semua skenario & uji tarik 5 detik... <b>(${elapsed} detik)</b>`;
+      if (elapsed > 270) {
+        clearInterval(activeProbeContext.pollingTimer);
+        prog.innerHTML = '❌ Timeout menunggu runner (>4,5 menit). Coba cek tab Actions di GitHub.';
+        return;
+      }
+      try {
+        const g = await ghFetch('/gists/' + gistId);
+        const content = (g.files && g.files['probe_res.enc'] && g.files['probe_res.enc'].content || '').trim();
+        if (content && content !== 'PENDING') {
+          const decoded = aesDecrypt(content);
+          if (decoded.probe_id === probeId) {
+            clearInterval(activeProbeContext.pollingTimer);
+            activeProbeContext.lastResult = decoded;
+            renderProbeResult(decoded);
+          }
+        }
+      } catch (e) {}
+    };
+    activeProbeContext.pollingTimer = setInterval(pollFn, 3500);
+  } catch (e) {
+    prog.innerHTML = '❌ Gagal memulai Tes Server: ' + escapeHtml(e.message);
+  }
+}
+
+function renderProbeResult(res) {
+  document.getElementById('probeProgressBox').classList.add('hidden');
+  document.getElementById('probeResultArea').classList.remove('hidden');
+
+  const banner = document.getElementById('probeStatusBanner');
+  const cls = res.status === 'SIAP' ? 'pill-ok' : (res.status === 'PERINGATAN' ? 'pill-warn' : 'pill-err');
+  banner.innerHTML = `<span class="pill ${cls}">${res.status === 'SIAP' ? '✅ SIAP LIVE' : (res.status === 'PERINGATAN' ? '⚠️ PERINGATAN' : '❌ GAGAL')} (${res.elapsedSec || 0}s)</span>
+    <div style="margin-top:6px;font-weight:700;">${escapeHtml(res.summary || '')}</div>`;
+
+  const pills = [];
+  if (res.engineLabel) pills.push('Engine: ' + res.engineLabel);
+  if (res.headerLabel) pills.push('Header: ' + res.headerLabel);
+  if (res.cookieLabel) pills.push('Cookie: ' + res.cookieLabel);
+  if (res.codecLabel) pills.push('Codec: ' + res.codecLabel);
+  if (res.pullSpeed) pills.push('Tarik 5 dtk: ' + res.pullSpeed);
+  document.getElementById('probePills').innerHTML = pills.map(p => `<span class="pill">${escapeHtml(p)}</span>`).join('');
+
+  const snipBox = document.getElementById('probeTextSnippetBox');
+  if (res.textSnippet) {
+    snipBox.classList.remove('hidden');
+    snipBox.innerHTML = '<b>Cuplikan Teks Cloud:</b><br>' + escapeHtml(res.textSnippet);
+  } else {
+    snipBox.classList.add('hidden');
+  }
+
+  document.getElementById('probeCmdOut').textContent = res.command || '(Tidak ada command berhasil)';
+
+  const stepsBox = document.getElementById('probeStepsList');
+  stepsBox.innerHTML = (res.steps || []).map(st => `
+    <div class="step-item">
+      <span>${st.ok ? '✅' : '❌'}</span>
+      <div class="col">
+        <b>${escapeHtml(st.step)}</b><br>
+        <span class="muted">${escapeHtml(st.note || '')}</span>
+      </div>
+    </div>
+  `).join('');
+
+  const applyBtn = document.getElementById('btnApplyProbe');
+  const canApply = !!(res.ok && res.recipe && activeProbeContext && activeProbeContext.targetKey !== 'extractor');
+  applyBtn.classList.toggle('hidden', !canApply);
+}
+
+function applyProbeWinner() {
+  if (!activeProbeContext || !activeProbeContext.lastResult || !activeProbeContext.lastResult.recipe) return;
+  const { targetKey, extraIdx, lastResult } = activeProbeContext;
+  const rec = lastResult.recipe;
+
+  if (targetKey === 'extraVideo' && state.extraVideos[extraIdx]) {
+    state.extraVideos[extraIdx].probeApplied = true;
+    state.extraVideos[extraIdx].probeRecipe = rec;
+    renderExtraVideos();
+  } else {
+    state.probes[targetKey] = { applied: true, recipe: rec };
+    updateProbeBadgeUI(targetKey);
+    if (targetKey === 'mainVideo') {
+      if (rec.mode) document.getElementById('mainVideoMode').value = rec.mode;
+      if (rec.headerMode === 'off') document.getElementById('mainHeaderMode').value = 'off';
+    }
+    if (targetKey === 'swapVideo' && rec.mode) {
+      document.getElementById('swapVideoMode').value = rec.mode;
+    }
+  }
+  onDraftChange();
+  closeProbeModal();
+  toast('✅ Hasil Tes Server diterapkan! Command diperbarui.');
+}
+
+function closeProbeModal() {
+  if (activeProbeContext) {
+    activeProbeContext.cancelled = true;
+    if (activeProbeContext.pollingTimer) clearInterval(activeProbeContext.pollingTimer);
+  }
+  document.getElementById('probeModal').classList.remove('open');
+}
+
+/* ============ LOCAL CHECK & WEB SNIFFER ============ */
+function checkLocalQuick(inputId) {
+  const url = (document.getElementById(inputId).value || '').trim();
+  if (!url) return toast('Masukkan URL terlebih dahulu');
+  const out = document.getElementById('localCheckOut');
+  out.classList.remove('hidden');
+  out.textContent = '⏳ Mengecek akses lokal dari HP...';
+  if (!HAS_BRIDGE) {
+    out.textContent = 'Mode browser preview — gunakan APK untuk tes lokal.';
+    return;
+  }
+  window.AndroidBridge.localHttpProbe('local_' + Date.now(), url, '{}');
+}
+
+window.onLocalProbeResult = function(reqId, jsonStr) {
+  const out = document.getElementById('localCheckOut');
+  try {
+    const r = JSON.parse(jsonStr);
+    out.innerHTML = r.ok
+      ? `✅ Akses Lokal HP OK • HTTP <b>${r.status}</b> (${r.ms}ms) • ${escapeHtml(r.contentType || 'stream')}`
+      : `⚠️ Akses Lokal HP: HTTP <b>${r.status}</b> (${r.ms}ms) ${escapeHtml(r.error || '')} — gunakan <b>🧪 Tes Server</b> untuk cek dari IP Runner US.`;
+  } catch (e) {}
+};
+
+function analyzeExtractorUrl() {
+  const u = (document.getElementById('extUrl').value || '').trim();
+  const box = document.getElementById('extResultBox');
+  if (!u) return toast('Tempel URL terlebih dahulu');
+  box.classList.remove('hidden');
+  const low = u.toLowerCase();
+  let plat = 'Direct / Umum', tip = 'Bisa dites langsung lewat 🧪 Tes Server.';
+  if (low.includes('youtube.com') || low.includes('youtu.be')) {
+    plat = 'YouTube'; tip = 'Wajib YT_COOKIES di tab Akun untuk IP Azure US.';
+  } else if (low.includes('chzzk.naver.com') || low.includes('pstatic.net')) {
+    plat = 'CHZZK (Naver)'; tip = 'Header Auto (Aman) otomatis menyertakan Referer CHZZK.';
+  } else if (low.includes('twitch.tv')) {
+    plat = 'Twitch'; tip = 'Streamlink HLS otomatis menangani segmen dengan lancar.';
+  } else if (low.includes('kick.com')) {
+    plat = 'Kick'; tip = 'Mendukung yt-dlp + curl_cffi otomatis di runner.';
+  } else if (low.includes('tiktok.com')) {
+    plat = 'TikTok'; tip = 'Gunakan URL ruang live spesifik, bukan halaman profil.';
+  } else if (low.includes('vidio.com') || low.includes('bilibili')) {
+    plat = 'Vidio / Bilibili'; tip = 'Header Auto (Aman) otomatis mengisi Referer resmi.';
+  }
+  box.innerHTML = `<b>Platform terdeteksi:</b> ${plat}<br><span class="muted">${tip}</span>`;
+  document.getElementById('sniffUrl').value = u;
+}
+
+function openWebSniffer() {
+  const u = (document.getElementById('extUrl').value || '').trim();
+  if (!u || !u.startsWith('http')) return toast('Masukkan URL situs (https://...) terlebih dahulu');
+  if (HAS_BRIDGE) window.AndroidBridge.openSniffer(u);
+  else toast('Web Sniffer berjalan di APK Android');
+}
+
+window.onSnifferResult = function(jsonStr) {
+  try {
+    const r = JSON.parse(jsonStr);
+    document.getElementById('sniffUrl').value = r.url || '';
+    document.getElementById('sniffRef').value = r.referer || '';
+    document.getElementById('sniffOrig').value = r.origin || '';
+    const box = document.getElementById('extResultBox');
+    box.classList.remove('hidden');
+    box.innerHTML = `✅ <b>Stream tertangkap Sniffer!</b><br><span class="muted">${escapeHtml((r.url || '').slice(0, 90))}</span>`;
+  } catch (e) {}
+};
+
+function sendSniffTo(dest) {
+  const u = document.getElementById('sniffUrl').value.trim();
+  const ref = document.getElementById('sniffRef').value.trim();
+  const orig = document.getElementById('sniffOrig').value.trim();
+  if (!u) return toast('Belum ada URL hasil ekstraktor/sniffer');
+  if (dest === 'main') {
+    document.getElementById('mainVideoUrl').value = u;
+    if (ref || orig) {
+      document.getElementById('mainHeaderMode').value = 'custom';
+      document.getElementById('hdrReferer').value = ref;
+      document.getElementById('hdrOrigin').value = orig;
+      toggleCustomHeaders();
+    }
+    onUrlEdited('mainVideo');
+    switchTab('studio');
+    toast('Dikirim ke Video Utama');
+  } else if (dest === 'bg') {
+    document.getElementById('bgAudioEnabled').checked = true;
+    document.getElementById('bgAudioUrl').value = u;
+    onUrlEdited('bgAudio');
+    switchTab('studio');
+    toast('Dikirim ke Audio BG');
+  } else if (dest === 'swap') {
+    document.getElementById('swapVideoUrl').value = u;
+    onUrlEdited('swapVideo');
+    switchTab('process');
+    toast('Dikirim ke Ganti Sumber Live');
+  }
+}
+
+function escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/* ============ INIT ============ */
+(function init() {
+  const savedTheme = localStorage.getItem('hasstudio_theme') || localStorage.getItem('hasproject_theme') || 'cyber';
+  setTheme(savedTheme);
+  loadAccountSettings();
+  renderCookieManager();
+  renderPresetsSelect();
+  loadSessions();
+
+  try {
+    const draft = localStorage.getItem('hasstudio_draft_v49') || localStorage.getItem('hasproject_draft_v48');
+    if (draft) applyStudioConfig(JSON.parse(draft));
+    else updateCommandPreview();
+  } catch (e) {
+    updateCommandPreview();
+  }
+})();
+</script>
+</body>
+</html>
