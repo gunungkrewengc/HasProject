@@ -902,10 +902,21 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
     <div id="ckTabs" class="ck-tabs"></div>
     <div class="row" style="justify-content:space-between;margin-bottom:5px;flex-wrap:wrap;gap:4px;">
       <span id="ckRepoStatusLine" class="hint" style="margin:0;">Secret: YT_COOKIES</span>
-      <span id="ckSlotSizeBadge" class="pill">0 KB / 48 KB</span>
+      <div class="row" style="gap:4px;">
+        <span id="ckAuthTypeBadge" class="pill ok">Opsional</span>
+        <span id="ckSlotSizeBadge" class="pill">0 KB / 48 KB</span>
+      </div>
     </div>
-    <label class="lbl" id="ckSlotLabel" style="margin-top:0;">Tempel Cookie YouTube (Netscape / JSON)</label>
-    <textarea id="ckInput" rows="4" placeholder="# Netscape HTTP Cookie File atau JSON dari Cookie-Editor..." oninput="onCookieDraftInput()"></textarea>
+    <div id="ckPlatformNote" class="hint" style="margin:0 0 6px 0;color:var(--accent2);"></div>
+    <div class="switch-row" style="margin:0 0 6px 0;padding:5px 8px;">
+      <div style="font-size:11px;font-weight:700;">Aktifkan Cookie Platform Ini saat Upload</div>
+      <div class="row" style="gap:5px;">
+        <button type="button" id="btnDelCustomCk" class="btn-xs danger" style="display:none;" onclick="deleteCurrentCustomCookieSlot()">Hapus Platform</button>
+        <div id="ckEnabledToggle" class="toggle on" onclick="toggleCurrentCookieEnabled()"></div>
+      </div>
+    </div>
+    <label class="lbl" id="ckSlotLabel" style="margin-top:0;">Tempel Cookie (Netscape / JSON / Header Cookie:)</label>
+    <textarea id="ckInput" rows="4" placeholder="# Netscape HTTP Cookie File&#10;ATAU JSON dari Cookie-Editor&#10;ATAU header mentah: Cookie: session=abc; token=xyz" oninput="onCookieDraftInput()"></textarea>
     <div id="ckParseHint" class="hint" style="margin-top:4px;">Kosong — tempel hasil Export Netscape atau JSON.</div>
     <div class="row" style="margin-top:7px;">
       <button type="button" class="btn-sec grow" onclick="saveCurrentCookieSlot()">Simpan Lokal</button>
@@ -914,6 +925,22 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
     <button type="button" id="btnUploadOneCookie" class="btn-primary" style="margin-top:8px;padding:10px;font-size:12.5px;" onclick="uploadCurrentCookieSlotToRepo()">☁️ UPLOAD SLOT INI</button>
     <button type="button" id="btnUploadCookies" class="btn-sec" style="width:100%;margin-top:6px;" onclick="uploadAllCookiesToRepo()">☁️ Upload Semua Slot Lokal yang Terisi</button>
     <div id="ckUploadLog" class="hint" style="margin-top:6px;"></div>
+    <button type="button" class="collapse-btn" onclick="toggleEl('ckAddCustomBody')">
+      <span>➕ Tambah Platform / Situs Video Lain (Custom)</span><span>▾</span>
+    </button>
+    <div id="ckAddCustomBody" class="collapse-body">
+      <div class="hint" style="margin-top:0;">Tambahkan situs video apa pun (butuh akun ataupun tidak) — otomatis digabung ke Secret <code>COOKIE_OTHER</code> &amp; hanya dikirim ke domain situs tersebut.</div>
+      <div class="grid2" style="margin-top:5px;">
+        <div><label class="lbl">Nama Platform</label><input id="ckCustomName" placeholder="Misal: Vision+ / RCTI+"></div>
+        <div><label class="lbl">Domain Situs</label><input id="ckCustomDomain" placeholder="Misal: visionplus.id"></div>
+      </div>
+      <label class="lbl">Kebutuhan Akun</label>
+      <select id="ckCustomAuth">
+        <option value="required">🔐 Butuh Akun / Login</option>
+        <option value="optional">🌐 Opsional / Tanpa Akun (Anti-Bot / Kualitas)</option>
+      </select>
+      <button type="button" class="btn-xs accent" style="width:100%;margin-top:7px;padding:8px;" onclick="addCustomCookiePlatform()">+ Tambahkan ke Daftar Cookie</button>
+    </div>
   </div>
 
   <div class="card">
@@ -1020,7 +1047,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
 // ============================================================================
 // HASSTUDIO v5.1 — NATIVE BRIDGE, RATE-LIMIT GUARD & STATE
 // ============================================================================
-const APP_ENGINE_VERSION = '5.1';
+const APP_ENGINE_VERSION = '5.1.2';
 const MAX_TOTAL_LOCAL_ASSETS_BYTES = 6 * 1024 * 1024; // 6 MB safe Gist guard
 const __cbs = {};
 let __cbSeq = 1;
@@ -2542,7 +2569,7 @@ async function probeVideo(id){
     v.probedW = res.width; v.probedH = res.height;
     if(res.frame) v.frame = res.frame;
     if(v.primary && res.width && res.height){ state.canvas.srcW = res.width; state.canvas.srcH = res.height; }
-    toast(`Frame & rasio ${res.width}x${res.height} dimuat!`);
+    toast(res.isThumbnailFallback ? `Preview & rasio ${res.width}x${res.height} dimuat (Thumbnail)!` : `Frame asli & rasio ${res.width}x${res.height} dimuat!`);
     renderVideos(); scheduleCanvasSync(); recalcTelemetry();
   } else {
     toast(res && res.error ? res.error : 'Gagal di HP — coba tombol 🧪 Tes Server untuk ambil 1 frame dari runner');
@@ -3837,75 +3864,246 @@ function closeProbeModal(){ if(__probeCtx){ __probeCtx.cancelled=true; clearInte
 // ============================================================================
 // COOKIES, THEMES, MODALS, PRESETS & AUTO-SAVE DRAFT
 // ============================================================================
-const COOKIE_SLOTS = [
-  { id:'youtube', name:'YouTube', secretName:'YT_COOKIES', domains:['youtube.com','google.com','youtu.be'] },
-  { id:'tiktok', name:'TikTok', secretName:'COOKIE_TIKTOK', domains:['tiktok.com','tiktokv.com','tiktokcdn.com'] },
-  { id:'twitter', name:'Twitter / X', secretName:'COOKIE_X', domains:['x.com','twitter.com','twimg.com'] },
-  { id:'kick', name:'Kick', secretName:'COOKIE_KICK', domains:['kick.com'] },
-  { id:'instagram', name:'Instagram', secretName:'COOKIE_IG', domains:['instagram.com','cdninstagram.com'] },
-  { id:'other', name:'Lainnya', secretName:'COOKIE_OTHER', domains:[] }
+const BUILTIN_COOKIE_SLOTS = [
+  { id:'youtube', name:'YouTube', secretName:'YT_COOKIES', auth:'optional', note:'Opsional (tanpa akun bisa, tapi cookie sangat membantu bebas anti-bot/umur di GitHub Actions).', domains:['youtube.com','google.com','youtu.be'] },
+  { id:'vidio', name:'Vidio', secretName:'COOKIE_VIDIO', auth:'required', note:'Butuh akun untuk tayangan login/premium. Secret mandiri (48 KB).', domains:['vidio.com','akamaized.net'] },
+  { id:'tiktok', name:'TikTok', secretName:'COOKIE_TIKTOK', auth:'optional', note:'Opsional — membantu menembus captcha & live yang butuh login.', domains:['tiktok.com','tiktokv.com','tiktokcdn.com'] },
+  { id:'twitter', name:'Twitter / X', secretName:'COOKIE_X', auth:'required', note:'Butuh akun untuk siaran/video terbatas di X.', domains:['x.com','twitter.com','twimg.com'] },
+  { id:'kick', name:'Kick', secretName:'COOKIE_KICK', auth:'optional', note:'Opsional — membantu melewati proteksi Cloudflare.', domains:['kick.com'] },
+  { id:'instagram', name:'Instagram', secretName:'COOKIE_IG', auth:'required', note:'Butuh akun untuk akses Instagram Live / Reels.', domains:['instagram.com','cdninstagram.com'] },
+  { id:'facebook', name:'Facebook', secretName:'COOKIE_STREAM', auth:'required', note:'Butuh akun untuk Facebook Live/Video privat. Digabung aman di COOKIE_STREAM.', domains:['facebook.com','fbcdn.net'] },
+  { id:'bilibili', name:'Bilibili', secretName:'COOKIE_STREAM', auth:'optional', note:'Opsional — login menaikkan kualitas hingga 1080p60.', domains:['bilibili.com','bilibili.tv','bilivideo.com','bilivideo.cn'] },
+  { id:'twitch', name:'Twitch', secretName:'COOKIE_STREAM', auth:'optional', note:'Opsional (tanpa akun bisa) — cookie berguna untuk sub-only / bebas iklan.', domains:['twitch.tv','ttvnw.net'] },
+  { id:'chzzk', name:'CHZZK', secretName:'COOKIE_STREAM', auth:'optional', note:'Opsional — membantu akses stream 1080p/dewasa.', domains:['chzzk.naver.com','naver.com','pstatic.net'] },
+  { id:'soop', name:'SOOP', secretName:'COOKIE_STREAM', auth:'optional', note:'Opsional — untuk SOOP / AfreecaTV.', domains:['sooplive.co.kr','afreecatv.com'] },
+  { id:'vimeo', name:'Vimeo', secretName:'COOKIE_STREAM', auth:'optional', note:'Opsional — untuk video Vimeo berizin/privat.', domains:['vimeo.com'] },
+  { id:'dailymotion', name:'Dailymotion', secretName:'COOKIE_STREAM', auth:'optional', note:'Opsional — tanpa akun biasanya sudah bisa.', domains:['dailymotion.com'] },
+  { id:'rumble', name:'Rumble', secretName:'COOKIE_STREAM', auth:'optional', note:'Opsional — untuk proteksi anti-bot.', domains:['rumble.com'] },
+  { id:'other', name:'Lainnya', secretName:'COOKIE_OTHER', auth:'optional', note:'Situs bebas apa pun (butuh akun ataupun tidak). Digabung aman di COOKIE_OTHER.', domains:[] }
 ];
-let activeCookieSlot='youtube', cookieStore={youtube:'',tiktok:'',twitter:'',kick:'',instagram:'',other:''}, repoSecretsMap={};
-function loadCookieStore(){ try{ const r=storeLoad('hasproject_cookies_v1'); if(r) Object.assign(cookieStore,JSON.parse(r)); }catch(e){} renderCookieManager(); }
+let customCookieSlots = [];
+let cookieDisabledMap = {};
+let activeCookieSlot = 'youtube';
+let cookieStore = {};
+let repoSecretsMap = {};
+
+function getAllCookieSlots(){ return [...BUILTIN_COOKIE_SLOTS, ...customCookieSlots]; }
+
+function loadCookieStore(){
+  try{ const r=storeLoad('hasproject_cookies_v1'); if(r) cookieStore=Object.assign({}, JSON.parse(r)); }catch(e){}
+  try{ const c=storeLoad('hasstudio_custom_cookie_slots_v1'); if(c) customCookieSlots=JSON.parse(c)||[]; }catch(e){}
+  try{ const d=storeLoad('hasstudio_cookie_disabled_v1'); if(d) cookieDisabledMap=JSON.parse(d)||{}; }catch(e){}
+  renderCookieManager();
+}
+function persistAllCookieMeta(){
+  storeSave('hasproject_cookies_v1', JSON.stringify(cookieStore));
+  storeSave('hasstudio_custom_cookie_slots_v1', JSON.stringify(customCookieSlots));
+  storeSave('hasstudio_cookie_disabled_v1', JSON.stringify(cookieDisabledMap));
+}
+
+function addCustomCookiePlatform(){
+  const name=(document.getElementById('ckCustomName').value||'').trim();
+  const rawDom=(document.getElementById('ckCustomDomain').value||'').trim().toLowerCase().replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');
+  const auth=document.getElementById('ckCustomAuth').value||'optional';
+  if(!name || !rawDom){ toast('Isi Nama Platform dan Domain Situs (contoh: visionplus.id)'); return; }
+  const id='cust_'+Date.now().toString(36);
+  customCookieSlots.push({
+    id, name, secretName:'COOKIE_OTHER', auth, custom:true,
+    note:`Platform custom (${rawDom}) — ${auth==='required'?'Butuh Akun':'Opsional/Tanpa Akun'}. Disimpan di COOKIE_OTHER.`,
+    domains:[rawDom]
+  });
+  document.getElementById('ckCustomName').value='';
+  document.getElementById('ckCustomDomain').value='';
+  activeCookieSlot=id;
+  persistAllCookieMeta();
+  renderCookieManager();
+  toast(`Platform "${name}" ditambahkan ke Manajer Cookie!`);
+}
+function deleteCurrentCustomCookieSlot(){
+  const cur=getAllCookieSlots().find(s=>s.id===activeCookieSlot);
+  if(!cur || !cur.custom) return;
+  customCookieSlots=customCookieSlots.filter(s=>s.id!==cur.id);
+  delete cookieStore[cur.id];
+  delete cookieDisabledMap[cur.id];
+  activeCookieSlot='youtube';
+  persistAllCookieMeta();
+  renderCookieManager();
+  toast(`Platform custom "${cur.name}" dihapus`);
+}
+function toggleCurrentCookieEnabled(){
+  cookieDisabledMap[activeCookieSlot]=!cookieDisabledMap[activeCookieSlot];
+  persistAllCookieMeta();
+  renderCookieManager();
+  toast(cookieDisabledMap[activeCookieSlot]?'Cookie platform ini dinonaktifkan saat upload':'Cookie platform ini diaktifkan');
+}
+
 function normalizeCookiesToNetscapeLines(raw, slotId){
   const txt=String(raw||'').trim(); if(!txt) return {lines:[],format:'empty'};
+  const slot=getAllCookieSlots().find(s=>s.id===slotId);
   let lines=[], format='netscape';
+
   if(txt.startsWith('[')||txt.startsWith('{')){
     try{
       let arr=JSON.parse(txt); if(!Array.isArray(arr)&&Array.isArray(arr.cookies)) arr=arr.cookies;
-      if(Array.isArray(arr)){ format='json'; for(const c of arr){ if(!c||!c.domain||!c.name) continue; const d=String(c.domain).trim(); lines.push(`${d}\t${d.startsWith('.')?'TRUE':'FALSE'}\t${c.path||'/'}\t${c.secure?'TRUE':'FALSE'}\t${Math.floor(Number(c.expirationDate||c.expiry||0))}\t${String(c.name).replace(/[\t\r\n]/g,'')}\t${String(c.value||'').replace(/[\t\r\n]/g,'')}`); } }
+      if(Array.isArray(arr)){
+        format='json';
+        for(const c of arr){
+          if(!c||!c.domain||!c.name) continue;
+          const d=String(c.domain).trim();
+          lines.push(`${d}\t${d.startsWith('.')?'TRUE':'FALSE'}\t${c.path||'/'}\t${c.secure?'TRUE':'FALSE'}\t${Math.floor(Number(c.expirationDate||c.expiry||0))}\t${String(c.name).replace(/[\t\r\n]/g,'')}\t${String(c.value||'').replace(/[\t\r\n]/g,'')}`);
+        }
+      }
     }catch(e){ return {lines:[],format:'invalid_json'}; }
-  } else {
-    for(const l of txt.split(/\r?\n/)){ const s=l.trim(); if(!s||(s.startsWith('#')&&!s.startsWith('#HttpOnly_'))) continue; const p=s.split('\t'); if(p.length>=7) lines.push(p.slice(0,7).join('\t')); }
+  } else if(txt.includes('\t')){
+    for(const l of txt.split(/\r?\n/)){
+      const s=l.trim();
+      if(!s||(s.startsWith('#')&&!s.startsWith('#HttpOnly_'))) continue;
+      const p=s.split('\t');
+      if(p.length>=7) lines.push(p.slice(0,7).join('\t'));
+    }
+  } else if(txt.includes('=')){
+    // Raw HTTP Cookie header: "Cookie: a=1; b=2" or "a=1; b=2"
+    const dom=(slot && slot.domains && slot.domains.length) ? ('.'+slot.domains[0].replace(/^\./,'')) : '';
+    if(!dom) return {lines:[], format:'need_domain'};
+    format='header';
+    const cleaned=txt.replace(/^cookie\s*:\s*/i,'').replace(/[\r\n]+/g,';');
+    for(const pair of cleaned.split(';')){
+      const idx=pair.indexOf('=');
+      if(idx<=0) continue;
+      const k=pair.slice(0,idx).trim(), v=pair.slice(idx+1).trim();
+      if(k) lines.push(`${dom}\tTRUE\t/\tTRUE\t0\t${k}\t${v}`);
+    }
   }
-  const slot=COOKIE_SLOTS.find(s=>s.id===slotId);
-  if(slot && slot.domains.length) lines=lines.filter(ln=>{ const dom=ln.replace(/^#HttpOnly_/,'').split('\t')[0].replace(/^\./,'').toLowerCase(); return slot.domains.some(d=>dom===d||dom.endsWith('.'+d)); });
+
+  if(slot && slot.domains && slot.domains.length && format!=='header'){
+    lines=lines.filter(ln=>{
+      const dom=ln.replace(/^#HttpOnly_/,'').split('\t')[0].replace(/^\./,'').toLowerCase();
+      return slot.domains.some(d=>dom===d||dom.endsWith('.'+d));
+    });
+  }
   return {lines,format};
 }
-function buildSlotNetscapeCookie(id){ const p=normalizeCookiesToNetscapeLines(cookieStore[id]||'',id); const t=p.lines.length?('# Netscape HTTP Cookie File\n'+p.lines.join('\n')+'\n'):''; return {text:t,count:p.lines.length,bytes:new Blob([t]).size}; }
+
+function buildSecretBundle(secretName){
+  const slots=getAllCookieSlots().filter(s=>s.secretName===secretName && !cookieDisabledMap[s.id]);
+  const dedup=new Map();
+  for(const s of slots){
+    const p=normalizeCookiesToNetscapeLines(cookieStore[s.id]||'', s.id);
+    for(const ln of p.lines){
+      const parts=ln.replace(/^#HttpOnly_/,'').split('\t');
+      const key=`${parts[0].toLowerCase()}|${parts[2]}|${parts[5]}`;
+      dedup.set(key, ln);
+    }
+  }
+  const arr=Array.from(dedup.values());
+  const text=arr.length?('# Netscape HTTP Cookie File\n'+arr.join('\n')+'\n'):'';
+  return { text, count:arr.length, bytes:new Blob([text]).size };
+}
+
 async function refreshRepoCookieStatus(showMsg){
   if(!state.account.pat||!state.account.user||!state.account.repo){ if(showMsg) toast('Login dulu'); return; }
   const r=await nativeHttp('GET',`https://api.github.com/repos/${state.account.user}/${state.account.repo}/actions/secrets?per_page=100`,ghHeaders());
-  if(r.ok&&r.text){ const m={}; (JSON.parse(r.text).secrets||[]).forEach(s=>{ if(s&&s.name) m[s.name]=s.updated_at||'aktif'; }); repoSecretsMap=m; renderCookieManager(); if(showMsg) toast('Status Secret cookie diperbarui'); }
+  if(r.ok&&r.text){
+    const m={}; (JSON.parse(r.text).secrets||[]).forEach(s=>{ if(s&&s.name) m[s.name]=s.updated_at||'aktif'; });
+    repoSecretsMap=m; renderCookieManager(); if(showMsg) toast('Status Secret cookie diperbarui');
+  }
 }
+
 function renderCookieManager(){
   const tabs=document.getElementById('ckTabs'); if(!tabs) return;
-  tabs.innerHTML=COOKIE_SLOTS.map(s=>{ const ok=normalizeCookiesToNetscapeLines(cookieStore[s.id]||'',s.id).lines.length>0||!!repoSecretsMap[s.secretName]; return `<button type="button" class="ck-tab ${s.id===activeCookieSlot?'active':''}" onclick="selectCookieSlot('${s.id}')"><span class="ck-dot ${ok?'ok':''}"></span>${s.name}</button>`; }).join('');
-  const cur=COOKIE_SLOTS.find(s=>s.id===activeCookieSlot)||COOKIE_SLOTS[0];
-  document.getElementById('ckSlotLabel').textContent=`Tempel Cookie ${cur.name} (Netscape / JSON)`;
+  const allSlots=getAllCookieSlots();
+  tabs.innerHTML=allSlots.map(s=>{
+    const hasLocal=!cookieDisabledMap[s.id] && normalizeCookiesToNetscapeLines(cookieStore[s.id]||'',s.id).lines.length>0;
+    const hasRepo=!!repoSecretsMap[s.secretName];
+    const ic=s.auth==='required'?'🔐':'🌐';
+    return `<button type="button" class="ck-tab ${s.id===activeCookieSlot?'active':''}" onclick="selectCookieSlot('${s.id}')"><span class="ck-dot ${(hasLocal||hasRepo)?'ok':''}"></span>${ic} ${escapeHtml(s.name)}</button>`;
+  }).join('');
+  const cur=allSlots.find(s=>s.id===activeCookieSlot)||allSlots[0];
+  document.getElementById('ckSlotLabel').textContent=`Tempel Cookie ${cur.name} (Netscape / JSON / Header Cookie:)`;
   document.getElementById('ckInput').value=cookieStore[activeCookieSlot]||'';
-  const d=buildSlotNetscapeCookie(cur.id);
-  document.getElementById('ckSlotSizeBadge').textContent=`${(d.bytes/1024).toFixed(1)} KB / 48 KB`;
+  const authBadge=document.getElementById('ckAuthTypeBadge');
+  if(authBadge){
+    authBadge.textContent=cur.auth==='required'?'🔐 Butuh Akun':'🌐 Opsional/Tanpa Akun';
+    authBadge.className='pill '+(cur.auth==='required'?'warn':'ok');
+  }
+  const noteEl=document.getElementById('ckPlatformNote');
+  if(noteEl) noteEl.textContent=cur.note||'';
+  const enTog=document.getElementById('ckEnabledToggle');
+  if(enTog) enTog.classList.toggle('on', !cookieDisabledMap[cur.id]);
+  const delBtn=document.getElementById('btnDelCustomCk');
+  if(delBtn) delBtn.style.display=cur.custom?'inline-block':'none';
+
+  const bundle=buildSecretBundle(cur.secretName);
+  document.getElementById('ckSlotSizeBadge').textContent=`${(bundle.bytes/1024).toFixed(1)} KB / 48 KB`;
   document.getElementById('ckRepoStatusLine').innerHTML=repoSecretsMap[cur.secretName]?`Secret <b>${cur.secretName}</b>: <span class="ck-repo-badge">✓ Aktif</span>`:`Secret <b>${cur.secretName}</b>`;
   document.getElementById('btnUploadOneCookie').textContent=`☁️ UPLOAD ${cur.name.toUpperCase()} (${cur.secretName})`;
   onCookieDraftInput();
 }
-function selectCookieSlot(id){ cookieStore[activeCookieSlot]=document.getElementById('ckInput').value; storeSave('hasproject_cookies_v1',JSON.stringify(cookieStore)); activeCookieSlot=id; renderCookieManager(); }
+
+function selectCookieSlot(id){
+  cookieStore[activeCookieSlot]=document.getElementById('ckInput').value;
+  persistAllCookieMeta();
+  activeCookieSlot=id;
+  renderCookieManager();
+}
 function onCookieDraftInput(){
   const raw=document.getElementById('ckInput').value, hint=document.getElementById('ckParseHint');
-  if(!raw.trim()){ hint.textContent='Kosong — tempel Netscape atau JSON.'; hint.style.color='var(--muted)'; return; }
+  if(!raw.trim()){ hint.textContent='Kosong — tempel Netscape, JSON Cookie-Editor, atau Header Cookie: a=1; b=2'; hint.style.color='var(--muted)'; return; }
   const p=normalizeCookiesToNetscapeLines(raw,activeCookieSlot);
+  if(p.format==='need_domain'){
+    hint.style.color='var(--amber)';
+    hint.textContent='Untuk format Header Cookie: mentah, tambahkan situsnya di "➕ Tambah Platform" di bawah agar domainnya jelas.';
+    return;
+  }
   hint.style.color=p.lines.length?'var(--green)':'var(--amber)';
-  hint.textContent=p.lines.length?`Valid: ${p.lines.length} baris (${p.format})`:'Tidak ditemukan baris cookie valid untuk slot ini.';
+  hint.textContent=p.lines.length?`Valid: ${p.lines.length} cookie (format ${p.format} → otomatis Netscape)`:'Tidak ditemukan baris cookie yang cocok dengan domain platform ini.';
 }
-function saveCurrentCookieSlot(){ const p=normalizeCookiesToNetscapeLines(document.getElementById('ckInput').value,activeCookieSlot); cookieStore[activeCookieSlot]=p.lines.join('\n'); storeSave('hasproject_cookies_v1',JSON.stringify(cookieStore)); renderCookieManager(); toast('Cookie disimpan lokal'); }
-function clearCurrentCookieSlot(){ cookieStore[activeCookieSlot]=''; storeSave('hasproject_cookies_v1',JSON.stringify(cookieStore)); renderCookieManager(); toast('Draft lokal dihapus'); }
+function saveCurrentCookieSlot(){
+  const raw=document.getElementById('ckInput').value;
+  const p=normalizeCookiesToNetscapeLines(raw,activeCookieSlot);
+  cookieStore[activeCookieSlot]=p.lines.length?p.lines.join('\n'):raw.trim();
+  persistAllCookieMeta();
+  renderCookieManager();
+  toast(p.lines.length?`Disimpan lokal (${p.lines.length} cookie)`:'Draft lokal disimpan');
+}
+function clearCurrentCookieSlot(){
+  cookieStore[activeCookieSlot]='';
+  persistAllCookieMeta();
+  renderCookieManager();
+  toast('Draft lokal platform ini dihapus');
+}
 async function uploadCurrentCookieSlotToRepo(){
   saveCurrentCookieSlot();
-  const cur=COOKIE_SLOTS.find(s=>s.id===activeCookieSlot), d=buildSlotNetscapeCookie(cur.id);
-  if(!d.count||d.bytes>47500){ toast('Slot kosong atau > 48 KB'); return; }
+  const cur=getAllCookieSlots().find(s=>s.id===activeCookieSlot);
+  const d=buildSecretBundle(cur.secretName);
+  if(!d.count||d.bytes>47500){ toast('Slot kosong / dinonaktifkan atau ukuran > 48 KB'); return; }
+  if(!state.account.pat||!state.account.user||!state.account.repo){ toast('Login akun dulu di atas'); return; }
   const pkr=await nativeHttp('GET',`https://api.github.com/repos/${state.account.user}/${state.account.repo}/actions/secrets/public-key`,ghHeaders());
   if(!pkr.ok){ toast('Gagal ambil public-key'); return; }
   const pkj=JSON.parse(pkr.text);
   await putGitHubSecret(state.account.user,state.account.repo,cur.secretName,d.text,pkj.key_id,pkj.key,state.account.pat);
-  repoSecretsMap[cur.secretName]=new Date().toISOString(); renderCookieManager(); toast(`✅ ${cur.secretName} diupload!`);
+  repoSecretsMap[cur.secretName]=new Date().toISOString();
+  renderCookieManager();
+  toast(`✅ Secret ${cur.secretName} (${d.count} cookie) berhasil diupload!`);
 }
 async function uploadAllCookiesToRepo(){
+  saveCurrentCookieSlot();
+  if(!state.account.pat||!state.account.user||!state.account.repo){ toast('Login akun dulu di atas'); return; }
   const pkr=await nativeHttp('GET',`https://api.github.com/repos/${state.account.user}/${state.account.repo}/actions/secrets/public-key`,ghHeaders());
-  if(!pkr.ok){ toast('Login akun dulu'); return; }
-  const pkj=JSON.parse(pkr.text); let n=0;
-  for(const s of COOKIE_SLOTS){ const d=buildSlotNetscapeCookie(s.id); if(d.count>0 && d.bytes<=47500){ await putGitHubSecret(state.account.user,state.account.repo,s.secretName,d.text,pkj.key_id,pkj.key,state.account.pat); repoSecretsMap[s.secretName]=new Date().toISOString(); n++; } }
-  renderCookieManager(); toast(`✅ ${n} Secret cookie diupload!`);
+  if(!pkr.ok){ toast('Gagal ambil public-key'); return; }
+  const pkj=JSON.parse(pkr.text);
+  const secretNames=[...new Set(getAllCookieSlots().map(s=>s.secretName))];
+  let n=0;
+  for(const sn of secretNames){
+    const d=buildSecretBundle(sn);
+    if(d.count>0 && d.bytes<=47500){
+      await putGitHubSecret(state.account.user,state.account.repo,sn,d.text,pkj.key_id,pkj.key,state.account.pat);
+      repoSecretsMap[sn]=new Date().toISOString();
+      n++;
+    }
+  }
+  renderCookieManager();
+  toast(n?`✅ ${n} Secret cookie aktif berhasil diupload!`:'Belum ada slot cookie lokal aktif yang terisi');
 }
 
 // Modals & Themes

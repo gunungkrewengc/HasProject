@@ -452,16 +452,37 @@ public class HasNativeBridge {
                 boolean isHlsManifest = peekHead.startsWith("#EXTM3U") || ctype.contains("mpegurl") || mediaTarget.toLowerCase(Locale.ROOT).contains(".m3u8");
                 boolean isLiveHint = false;
 
+                String lowUrl = url.toLowerCase(Locale.ROOT);
+                boolean isYtUrl = lowUrl.contains("youtube.com") || lowUrl.contains("youtu.be");
+                if (isYtUrl) {
+                    String ytId = extractYouTubeId(url);
+                    if (ytId != null) {
+                        JSONObject ytRes = probeYouTubePreview(url, ytId, headers);
+                        if (ytRes != null && ytRes.optBoolean("ok", false)) {
+                            activity.deliverJsCallback(cbId, ytRes.toString());
+                            return;
+                        }
+                    }
+                }
+
                 if (isHtml) {
                     JSONObject ext = extractStreamInternal(url);
                     if (ext.optBoolean("ok", false)) {
                         JSONArray arr = ext.optJSONArray("streams");
                         if (arr != null && arr.length() > 0) {
-                            JSONObject first = arr.getJSONObject(0);
-                            mediaTarget = first.optString("url", mediaTarget);
-                            isLiveHint = ext.optBoolean("isLive", false) || first.optBoolean("isLive", false);
-                            if (!first.optString("referer", "").isEmpty()) headers.put("Referer", first.optString("referer"));
-                            isHlsManifest = mediaTarget.toLowerCase(Locale.ROOT).contains(".m3u8") || first.optString("type", "").toLowerCase(Locale.ROOT).contains("hls");
+                            JSONObject chosen = arr.getJSONObject(0);
+                            for (int i = 0; i < arr.length(); i++) {
+                                JSONObject cand = arr.getJSONObject(i);
+                                if ("MP4".equalsIgnoreCase(cand.optString("type", "")) && cand.optInt("height", 0) > 0 && cand.optInt("height", 0) <= 720) {
+                                    chosen = cand;
+                                    break;
+                                }
+                            }
+                            mediaTarget = chosen.optString("url", mediaTarget);
+                            isLiveHint = ext.optBoolean("isLive", false) || chosen.optBoolean("isLive", false);
+                            if (!chosen.optString("referer", "").isEmpty()) headers.put("Referer", chosen.optString("referer"));
+                            if (!chosen.optString("userAgent", "").isEmpty()) headers.put("User-Agent", chosen.optString("userAgent"));
+                            isHlsManifest = mediaTarget.toLowerCase(Locale.ROOT).contains(".m3u8") || chosen.optString("type", "").toLowerCase(Locale.ROOT).contains("hls");
                         }
                     }
                 }
@@ -482,6 +503,13 @@ public class HasNativeBridge {
 
                 // Layer 4: Direct MediaMetadataRetriever with complete headers
                 JSONObject directRes = runMmrRemote(mediaTarget, headers, isLiveHint);
+                if (!directRes.optBoolean("ok", false) && isHtml) {
+                    JSONObject ogRes = probeGenericOgPreview(finalUrl, headers);
+                    if (ogRes != null && ogRes.optBoolean("ok", false)) {
+                        activity.deliverJsCallback(cbId, ogRes.toString());
+                        return;
+                    }
+                }
                 activity.deliverJsCallback(cbId, directRes.toString());
                 return;
             } catch (Exception e) {
@@ -494,6 +522,143 @@ public class HasNativeBridge {
             }
             activity.deliverJsCallback(cbId, res.toString());
         });
+    }
+
+    private JSONObject probeYouTubePreview(String rawUrl, String videoId, Map<String, String> baseHeaders) {
+        JSONObject res = new JSONObject();
+        boolean isShorts = rawUrl.toLowerCase(Locale.ROOT).contains("/shorts/");
+        boolean isLiveUrl = rawUrl.toLowerCase(Locale.ROOT).contains("/live/");
+        int w = isShorts ? 1080 : 1280;
+        int h = isShorts ? 1920 : 720;
+
+        // 1. Try decoding real 1 frame from extracted YouTube muxed MP4 or HLS segment
+        try {
+            JSONObject ext = extractYouTube(rawUrl);
+            if (ext.optBoolean("ok", false)) {
+                isLiveUrl = isLiveUrl || ext.optBoolean("isLive", false);
+                JSONArray arr = ext.optJSONArray("streams");
+                if (arr != null && arr.length() > 0) {
+                    JSONObject mp4Pick = null;
+                    JSONObject hlsPick = null;
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject st = arr.getJSONObject(i);
+                        int sh = st.optInt("height", 0);
+                        String stype = st.optString("type", "");
+                        if (sh > 0 && st.optString("resolution", "").contains("x")) {
+                            String[] rp = st.optString("resolution").split("x");
+                            try {
+                                int rw = Integer.parseInt(rp[0].trim()), rh = Integer.parseInt(rp[1].trim());
+                                if (rw > 0 && rh > 0) { w = rw; h = rh; }
+                            } catch (Exception ignored) {}
+                        }
+                        if (mp4Pick == null && "MP4".equalsIgnoreCase(stype) && sh > 0 && sh <= 720) mp4Pick = st;
+                        if (hlsPick == null && stype.toLowerCase(Locale.ROOT).contains("hls")) hlsPick = st;
+                    }
+                    Map<String, String> mh = new HashMap<>(baseHeaders);
+                    if (mp4Pick != null) {
+                        if (!mp4Pick.optString("userAgent", "").isEmpty()) mh.put("User-Agent", mp4Pick.optString("userAgent"));
+                        JSONObject r1 = runMmrRemote(mp4Pick.optString("url", ""), mh, isLiveUrl);
+                        if (r1.optBoolean("ok", false) && !r1.optString("frame", "").isEmpty()) {
+                            r1.put("width", w); r1.put("height", h);
+                            return r1;
+                        }
+                    }
+                    if (hlsPick != null) {
+                        HlsSegmentFetch seg = fetchOneHlsSegmentLocal(hlsPick.optString("url", ""), mh);
+                        if (seg != null && seg.file != null && seg.file.exists()) {
+                            try {
+                                JSONObject r2 = runMmrLocal(seg.file.getAbsolutePath(), isLiveUrl || seg.isLive);
+                                if (r2.optBoolean("ok", false) && !r2.optString("frame", "").isEmpty()) return r2;
+                            } finally { seg.file.delete(); }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+
+        // 2. Fallback: YouTube oEmbed ratio + official HD preview frame (instant & 100% reliable!)
+        try {
+            Map<String, String> oh = new HashMap<>();
+            oh.put("User-Agent", DESKTOP_UA);
+            HttpResp oe = doHttp("GET", "https://www.youtube.com/oembed?url=" + URLEncoder.encode("https://www.youtube.com/watch?v=" + videoId, "UTF-8") + "&format=json", oh, null);
+            if (oe.code == 200 && oe.text != null && oe.text.trim().startsWith("{")) {
+                JSONObject oj = new JSONObject(oe.text);
+                int ow = oj.optInt("width", 0), ohh = oj.optInt("height", 0);
+                if (ow > 0 && ohh > 0) {
+                    if (ohh > ow) { w = 1080; h = 1920; }
+                    else { w = 1280; h = Math.max(240, (int) Math.round(1280.0 * ohh / ow)); }
+                }
+            }
+        } catch (Exception ignored) {}
+
+        String[] thumbUrls = isLiveUrl
+                ? new String[]{
+                    "https://i.ytimg.com/vi/" + videoId + "/maxresdefault_live.jpg",
+                    "https://i.ytimg.com/vi/" + videoId + "/hqdefault_live.jpg",
+                    "https://i.ytimg.com/vi/" + videoId + "/maxresdefault.jpg",
+                    "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg"
+                }
+                : new String[]{
+                    "https://i.ytimg.com/vi/" + videoId + "/maxresdefault.jpg",
+                    "https://i.ytimg.com/vi/" + videoId + "/sddefault.jpg",
+                    "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg"
+                };
+
+        Map<String, String> th = new HashMap<>();
+        th.put("User-Agent", DESKTOP_UA);
+        for (String tu : thumbUrls) {
+            byte[] img = downloadBytesLimited(tu, th, 2 * 1024 * 1024);
+            if (img != null && img.length > 2000) {
+                Bitmap bmp = BitmapFactory.decodeByteArray(img, 0, img.length);
+                if (bmp != null && bmp.getWidth() > 160) {
+                    String frame = bitmapToPreviewDataUrl(bmp);
+                    if (!isShorts && bmp.getWidth() >= 1200) { w = bmp.getWidth(); h = bmp.getHeight(); }
+                    bmp.recycle();
+                    try {
+                        res.put("ok", true);
+                        res.put("width", w);
+                        res.put("height", h);
+                        res.put("isLiveHint", isLiveUrl);
+                        res.put("isThumbnailFallback", true);
+                        res.put("frame", frame);
+                        return res;
+                    } catch (Exception ignored) {}
+                }
+                if (bmp != null) bmp.recycle();
+            }
+        }
+        return null;
+    }
+
+    private JSONObject probeGenericOgPreview(String pageUrl, Map<String, String> headers) {
+        try {
+            HttpResp r = doHttp("GET", pageUrl, headers, null);
+            if (r.code < 200 || r.code >= 300 || r.text == null) return null;
+            String html = r.text;
+            Matcher m = Pattern.compile("<meta[^>]+(?:property|name)=\"(?:og:image|twitter:image)\"[^>]+content=\"([^\"]+)\"", Pattern.CASE_INSENSITIVE).matcher(html);
+            if (!m.find()) {
+                m = Pattern.compile("<meta[^>]+content=\"([^\"]+)\"[^>]+(?:property|name)=\"(?:og:image|twitter:image)\"", Pattern.CASE_INSENSITIVE).matcher(html);
+                if (!m.find()) return null;
+            }
+            String imgUrl = new URL(new URL(r.finalUrl != null ? r.finalUrl : pageUrl), m.group(1).replace("&amp;", "&")).toString();
+            byte[] img = downloadBytesLimited(imgUrl, headers, 3 * 1024 * 1024);
+            if (img == null || img.length < 500) return null;
+            Bitmap bmp = BitmapFactory.decodeByteArray(img, 0, img.length);
+            if (bmp == null) return null;
+            int w = bmp.getWidth(), h = bmp.getHeight();
+            String frame = bitmapToPreviewDataUrl(bmp);
+            bmp.recycle();
+            JSONObject res = new JSONObject();
+            res.put("ok", true);
+            res.put("width", w);
+            res.put("height", h);
+            res.put("isLiveHint", false);
+            res.put("isThumbnailFallback", true);
+            res.put("frame", frame);
+            return res;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private Map<String, String> buildProbeHeaders(String url, String headersJson) {
@@ -834,10 +999,13 @@ public class HasNativeBridge {
         }
         JSONObject playerJson = null;
         String usedClient = "";
+        String usedUa = DESKTOP_UA;
         String[][] clients = new String[][]{
             {"VISIONOS", "0.1", "visionOS", "2.0", "Apple", "RealityDevice14,1", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"},
             {"IOS", "20.10.4", "iPhone", "18.3.2.22D82", "Apple", "iPhone16,2", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"},
-            {"ANDROID", "20.10.38", "Android", "14", "Google", "Pixel 8", "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip"}
+            {"ANDROID", "20.10.38", "Android", "14", "Google", "Pixel 8", "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip"},
+            {"MWEB", "2.20250311.01.00", "Android", "14", "Google", "Pixel 8", CHROME_UA},
+            {"TVHTML5_SIMPLY_EMBEDDED_PLAYER", "2.0", "Web", "2.0", "Generic", "TV", DESKTOP_UA}
         };
         for (String[] c : clients) {
             try {
@@ -858,7 +1026,7 @@ public class HasNativeBridge {
                     JSONObject pj = new JSONObject(r.text);
                     JSONObject sd = pj.optJSONObject("streamingData");
                     if (sd != null && (sd.has("hlsManifestUrl") || hasDirectFormatUrl(sd))) {
-                        playerJson = pj; usedClient = c[0]; break;
+                        playerJson = pj; usedClient = c[0]; usedUa = c[6]; break;
                     }
                 }
             } catch (Exception ignored) {}
@@ -939,7 +1107,7 @@ public class HasNativeBridge {
                 item.put("resolution", w > 0 && h > 0 ? (w + "x" + h) : (h + "p"));
                 item.put("height", h); item.put("fps", fps); item.put("bitrateKbps", f.optInt("bitrate", 0) / 1000);
                 item.put("type", "MP4"); item.put("url", u); item.put("audioUrl", "");
-                item.put("isLive", isLive); item.put("ipLocked", true); item.put("originalUrl", rawUrl);
+                item.put("isLive", isLive); item.put("ipLocked", true); item.put("originalUrl", rawUrl); item.put("userAgent", usedUa);
                 items.add(item);
             }
         }

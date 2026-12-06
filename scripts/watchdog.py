@@ -420,7 +420,7 @@ class GistClient:
 # MEDIA RESOLVER, MAGIC-BYTES SNIFFER, COOKIES & FFPROBE
 # ==============================================================================
 DIRECT_EXTS = (".mp4", ".mkv", ".mov", ".webm", ".avi", ".flv", ".ts", ".m2ts", ".wmv", ".3gp", ".m4v", ".m3u8", ".mpd", ".mp3", ".aac", ".m4a", ".ogg", ".wav", ".opus", ".flac")
-COOKIE_ENV_VARS = ("YT_COOKIES", "COOKIE_TIKTOK", "COOKIE_X", "COOKIE_KICK", "COOKIE_IG", "COOKIE_OTHER")
+COOKIE_ENV_VARS = ("YT_COOKIES", "COOKIE_TIKTOK", "COOKIE_X", "COOKIE_KICK", "COOKIE_IG", "COOKIE_VIDIO", "COOKIE_STREAM", "COOKIE_OTHER")
 
 
 def normalize_cloud_url(url):
@@ -1870,7 +1870,7 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
                 opacity_pct=im.get("opacity", 100),
             )
             if pi["live_update"]:
-                cmd += ["-f", "image2", "-loop", "1", "-framerate", "1", "-i", str(out_png)]
+                cmd += ["-re", "-f", "image2", "-loop", "1", "-framerate", "1", "-i", str(out_png)]
                 def _make_img_updater(cfg_copy, dst_p, w_c, h_c, idx_c):
                     def _upd(val):
                         tmp_raw = WORK_DIR / f"img_live_raw_{idx_c}.bin"
@@ -1917,7 +1917,7 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
         pd["geom"] = (lx, ly, lw, lh)
         out_png = WORK_DIR / f"draw_norm_{pd['idx']}.png"
         render_normalized_rgba_png(pd["raw_path"], out_png, lw, lh, aspect_mode="free", opacity_pct=dr.get("opacity", 100))
-        cmd += ["-f", "image2", "-loop", "1", "-framerate", "1", "-i", str(out_png)]
+        cmd += ["-re", "-f", "image2", "-loop", "1", "-framerate", "1", "-i", str(out_png)]
         layer_input_map[("drawing", pd["idx"])] = input_idx
         input_idx += 1
         def _make_draw_updater(cfg_copy, dst_p, w_c, h_c, idx_c):
@@ -1992,7 +1992,7 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
                 text_syncer.register(tx["url"].strip(), str(tpath), interval=int(tx.get("syncInterval") or 5), on_update=upd_fn)
             elif src_type == "live":
                 live_text_paths[tid] = (str(tpath), upd_fn)
-            cmd += ["-f", "image2", "-loop", "1", "-framerate", "1", "-i", str(tpath)]
+            cmd += ["-re", "-f", "image2", "-loop", "1", "-framerate", "1", "-i", str(tpath)]
             layer_input_map[("text_png", idx)] = input_idx
             input_idx += 1
         else:
@@ -2091,7 +2091,7 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
                     fc.append(f"[{in_i}:v]{','.join(flts)}[li{step}]")
                     fc.append(f"[{cur_v}][li{step}]overlay=x={x_e}:y={y_e}{en_p}:shortest=0[v{step}]")
                 else:
-                    fc.append(f"[{cur_v}][{in_i}:v]overlay=x={x_e}:y={y_e}{en_p}:shortest=0[v{step}]")
+                    fc.append(f"[{cur_v}][{in_i}:v]overlay=x={x_e}:y={y_e}{en_p}:eof_action=repeat:shortest=0[v{step}]")
                 cur_v = f"v{step}"
                 step += 1
 
@@ -2100,7 +2100,7 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
                 lx, ly, lw, lh = obj["geom"]
                 in_i = layer_input_map[(kind, idx)]
                 x_e, y_e, en_p = build_overlay_anim_opts(lx, ly, cfg_o)
-                fc.append(f"[{cur_v}][{in_i}:v]overlay=x={x_e}:y={y_e}{en_p}:shortest=0[v{step}]")
+                fc.append(f"[{cur_v}][{in_i}:v]overlay=x={x_e}:y={y_e}{en_p}:eof_action=repeat:shortest=0[v{step}]")
                 cur_v = f"v{step}"
                 step += 1
 
@@ -2152,7 +2152,7 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
                         y_e = f"'H-mod(t*{spd},H+h)'"
                     else:
                         x_e, y_e, en_p = build_overlay_anim_opts(bx, by, tx)
-                    fc.append(f"[{cur_v}][{in_i}:v]overlay=x={x_e}:y={y_e}{en_p}:shortest=0[v{step}]")
+                    fc.append(f"[{cur_v}][{in_i}:v]overlay=x={x_e}:y={y_e}{en_p}:eof_action=repeat:shortest=0[v{step}]")
                 else:
                     fsize = max(12, int(round(float(tx.get("fontSize", 32)) * (out_h / 720.0))))
                     color = (tx.get("color") or "#ffffff").strip()
@@ -2476,6 +2476,7 @@ def run_watchdog():
             last_frame_marker = ""
             last_gist_poll = time.time()
             last_status_push = time.time()
+            last_hb_log = time.time()
             hot_swap_requested = False
 
             while proc.poll() is None and not stop_requested:
@@ -2498,6 +2499,9 @@ def run_watchdog():
                     break
 
                 # Adaptive status push (120s default OFF; 5-15s when Live Monitor ON with 3-min Auto-OFF)
+                if (now - last_hb_log) >= 60:
+                    last_hb_log = now
+                    log(f"[Heartbeat] fps={prog['fps']} | bitrate={prog['bitrate']} | speed={prog['speed']} | uptime={prog['out_time']}")
                 mon_on = gist.is_monitor_active()
                 push_iv = max(5, int(gist.monitor_cfg.get("interval", 10))) if mon_on else ROUTINE_STATUS_PUSH_SEC
                 if (now - last_status_push) >= push_iv:

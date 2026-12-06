@@ -38,6 +38,8 @@ COOKIE_ENV_VARS = (
     "COOKIE_X",
     "COOKIE_KICK",
     "COOKIE_IG",
+    "COOKIE_VIDIO",
+    "COOKIE_STREAM",
     "COOKIE_OTHER",
 )
 
