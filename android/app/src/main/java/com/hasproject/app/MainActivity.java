@@ -54,6 +54,39 @@ import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends Activity {
+    private static final int REQ_PICK_TEXT_FILE = 9415;
+
+    private final class TextFilePickerBridge {
+        @JavascriptInterface
+        public void pick() {
+            runOnUiThread(() -> {
+                try {
+                    Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    it.addCategory(Intent.CATEGORY_OPENABLE);
+                    it.setType("*/*");
+                    startActivityForResult(Intent.createChooser(it, "Pilih File Cookie (.txt / .json)"), REQ_PICK_TEXT_FILE);
+                } catch (Exception e) {
+                    try {
+                        Intent it2 = new Intent(Intent.ACTION_GET_CONTENT);
+                        it2.addCategory(Intent.CATEGORY_OPENABLE);
+                        it2.setType("*/*");
+                        startActivityForResult(Intent.createChooser(it2, "Pilih File Cookie (.txt / .json)"), REQ_PICK_TEXT_FILE);
+                    } catch (Exception e2) {
+                        deliverPickedTextFileJson("{\"ok\":false,\"error\":\"Gagal membuka pemilih file\"}");
+                    }
+                }
+            });
+        }
+    }
+
+    private void deliverPickedTextFileJson(final String jsonStr) {
+        runOnUiThread(() -> {
+            if (appWebView != null) {
+                appWebView.evaluateJavascript("window.__hsOnPickedTextFile && window.__hsOnPickedTextFile(" + JSONObject.quote(jsonStr) + ");", null);
+            }
+        });
+    }
+
     private android.webkit.ValueCallback<android.net.Uri[]> hsCookieFileCb;
 
     private static final int REQ_PICK_MEDIA = 4101;
@@ -185,6 +218,7 @@ public class MainActivity extends Activity {
                 return super.shouldInterceptRequest(view, request);
             }
         });
+        appWebView.addJavascriptInterface(new TextFilePickerBridge(), "HasTextPicker");
         appWebView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(android.webkit.WebView vw, android.webkit.ValueCallback<android.net.Uri[]> cb, FileChooserParams fcp) {
@@ -344,6 +378,35 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_PICK_TEXT_FILE) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                deliverPickedTextFileJson("{\"ok\":false,\"cancelled\":true}");
+                return;
+            }
+            final Uri uri = data.getData();
+            new Thread(() -> {
+                JSONObject res = new JSONObject();
+                try (java.io.InputStream is = getContentResolver().openInputStream(uri)) {
+                    if (is == null) throw new Exception("Tidak bisa membuka file yang dipilih");
+                    java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int rd, tot = 0;
+                    while ((rd = is.read(buf)) > 0) {
+                        baos.write(buf, 0, rd);
+                        tot += rd;
+                        if (tot > 524288) break;
+                    }
+                    res.put("ok", true);
+                    res.put("name", getDisplayName(uri));
+                    res.put("text", baos.toString("UTF-8"));
+                } catch (Exception e) {
+                    try { res.put("ok", false); res.put("error", e.getMessage() != null ? e.getMessage() : e.toString()); } catch (Exception ignored) {}
+                }
+                deliverPickedTextFileJson(res.toString());
+            }).start();
+            return;
+        }
+
         if (requestCode == 9412 && hsCookieFileCb != null) {
             android.net.Uri[] resUris = (resultCode == android.app.Activity.RESULT_OK && data != null && data.getData() != null)
                     ? new android.net.Uri[]{ data.getData() } : null;

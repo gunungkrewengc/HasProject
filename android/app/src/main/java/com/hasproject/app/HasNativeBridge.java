@@ -954,6 +954,25 @@ public class HasNativeBridge {
                 JSONObject pd = sdo != null ? sdo.optJSONObject("pull_data") : null;
                 String rawSd = pd != null ? pd.optString("stream_data", "") : "";
                 if (rawSd.isEmpty()) {
+                    String rid = lr != null ? lr.optString("roomId", "") : "";
+                    if ((rid == null || rid.isEmpty() || "0".equals(rid)) && data != null) {
+                        JSONObject uo = data.optJSONObject("user");
+                        rid = uo != null ? uo.optString("roomId", "") : data.optString("roomId", "");
+                    }
+                    if (rid != null && !rid.isEmpty() && !"0".equals(rid)) {
+                        try {
+                            String wcApi = "https://webcast.tiktok.com/webcast/room/info/?aid=1988&room_id=" + java.net.URLEncoder.encode(rid, "UTF-8");
+                            String[] rWc = hsHttpGetFollow(wcApi, attempts[a], 600000);
+                            JSONObject jWc = new JSONObject(rWc[2]);
+                            JSONObject dWc = jWc.optJSONObject("data");
+                            JSONObject su = dWc != null ? dWc.optJSONObject("stream_url") : null;
+                            JSONObject lcsd = su != null ? su.optJSONObject("live_core_sdk_data") : null;
+                            JSONObject pd2 = lcsd != null ? lcsd.optJSONObject("pull_data") : null;
+                            if (pd2 != null) rawSd = pd2.optString("stream_data", "");
+                        } catch (Exception ignored) {}
+                    }
+                }
+                if (rawSd.isEmpty()) {
                     lastErr = "room_status=" + roomStatus + " (butuh cookie TikTok / offline)";
                     continue;
                 }
