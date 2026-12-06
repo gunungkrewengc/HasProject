@@ -298,7 +298,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
         <button type="button" class="btn-xs" onclick="promptSavePreset()">Simpan</button>
         <button type="button" class="btn-xs danger" onclick="confirmDeletePreset()">Hapus</button>
       </div>
-      <div class="hint" style="margin:0;">v5.1.5 • Video Utama kini opsional (bisa Live Gambar/GIF/Teks/Solid/Coretan/Warna saja).</div>
+      <div class="hint" style="margin:0;">v5.1.6 • Video Utama kini opsional (bisa Live Gambar/GIF/Teks/Solid/Coretan/Warna saja).</div>
     </div>
   </div>
 
@@ -1075,7 +1075,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
 // ============================================================================
 // HASSTUDIO v5.1 — NATIVE BRIDGE, RATE-LIMIT GUARD & STATE
 // ============================================================================
-const APP_ENGINE_VERSION = '5.1.5';
+const APP_ENGINE_VERSION = '5.1.6';
 const MAX_TOTAL_LOCAL_ASSETS_BYTES = 6 * 1024 * 1024; // 6 MB safe Gist guard
 const __cbs = {};
 let __cbSeq = 1;
@@ -2729,6 +2729,99 @@ function setCmdPreviewTab(tab){
   document.getElementById('vpsOptsRow').style.display = tab==='vps' ? 'block' : 'none';
   updateCommandPreview();
 }
+
+
+function parseCookieToHeaderJs(raw, domainFilter){
+  if(!raw) return '';
+  const s = String(raw).trim();
+  if(!s) return '';
+  if(s[0]==='[' || s[0]==='{'){
+    try{
+      const obj = JSON.parse(s);
+      const arr = Array.isArray(obj) ? obj : (obj.cookies || []);
+      const pairs = [];
+      for(const c of arr){
+        if(!c || !c.name) continue;
+        const dom = String(c.domain||'').toLowerCase();
+        if(domainFilter && dom && !dom.includes(domainFilter)) continue;
+        pairs.push(`${c.name}=${c.value||''}`);
+      }
+      if(pairs.length) return pairs.join('; ');
+    }catch(_){}
+  }
+  const pairs = [];
+  const lines = s.split(/\r?\n/);
+  for(const ln of lines){
+    const t = ln.trim();
+    if(!t || t.startsWith('#')) continue;
+    const p = t.split('\t');
+    if(p.length >= 7){
+      const dom = p[0].toLowerCase();
+      if(domainFilter && dom && !dom.includes(domainFilter)) continue;
+      pairs.push(`${p[5]}=${p[6]}`);
+    }
+  }
+  if(pairs.length) return pairs.join('; ');
+  const first = (lines[0]||'').trim();
+  return (first.includes('=') && !first.includes('\t')) ? first : '';
+}
+
+function syncLocalSiteCookie(site, raw){
+  try{
+    const k = 'hs_local_cookie_' + String(site||'').toLowerCase();
+    const val = String(raw||'').trim();
+    if(val) localStorage.setItem(k, val);
+    else localStorage.removeItem(k);
+    if(window.HasNative && typeof window.HasNative.setLocalSiteCookie === 'function'){
+      window.HasNative.setLocalSiteCookie(String(site||'').toLowerCase(), val);
+    }
+  }catch(_){}
+}
+
+function getLocalSiteCookieHeaderJs(url){
+  try{
+    const low = String(url||'').toLowerCase();
+    if(low.includes('tiktok.com') || low.includes('tiktokcdn') || low.includes('tiktokv.com')){
+      let raw = localStorage.getItem('hs_local_cookie_tiktok') || '';
+      if(!raw){
+        const el = document.querySelector('#cookie_tiktok, #ck_tiktok, textarea[id*="tiktok" i], textarea[data-secret="COOKIE_TIKTOK"]');
+        if(el && el.value) raw = el.value;
+      }
+      return parseCookieToHeaderJs(raw, 'tiktok');
+    }
+  }catch(_){}
+  return '';
+}
+
+(function initLocalCookiesBridge(){
+  try{
+    const tk = localStorage.getItem('hs_local_cookie_tiktok') || '';
+    if(tk && window.HasNative && typeof window.HasNative.setLocalSiteCookie === 'function'){
+      window.HasNative.setLocalSiteCookie('tiktok', tk);
+    }
+  }catch(_){}
+  document.addEventListener('change', (ev) => {
+    const t = ev.target;
+    if(!t || t.tagName !== 'TEXTAREA') return;
+    const id = (t.id || '').toLowerCase();
+    const ph = (t.placeholder || '').toLowerCase();
+    if(id.includes('tiktok') || ph.includes('tiktok') || (t.dataset && String(t.dataset.secret||'').toUpperCase()==='COOKIE_TIKTOK')){
+      syncLocalSiteCookie('tiktok', t.value);
+    }
+  });
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+    if(!btn) return;
+    const txt = (btn.textContent || '').toUpperCase();
+    if(txt.includes('COOKIE_TIKTOK') || (txt.includes('UPLOAD') && txt.includes('TIKTOK'))){
+      const box = btn.closest('.card, .box, .panel, div');
+      const ta = (box && box.querySelector('textarea')) || document.querySelector('#cookie_tiktok, #ck_tiktok, textarea[id*="tiktok" i]');
+      if(ta && ta.value && ta.value.trim()){
+        syncLocalSiteCookie('tiktok', ta.value.trim());
+      }
+    }
+  }, true);
+})();
 
 function hexToRgbaCss(hex, opPct){
   let s = String(hex||'#000000').trim().replace('#','');

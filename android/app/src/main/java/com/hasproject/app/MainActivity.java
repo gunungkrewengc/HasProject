@@ -607,7 +607,8 @@ public class MainActivity extends Activity {
         sws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         String cleanUa = sws.getUserAgentString().replace("; wv", "").replace("Version/4.0 ", "");
         snifferUa = cleanUa;
-        sws.setUserAgentString(cleanUa);
+        String _hsDesktopUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+        sws.setUserAgentString(_hsDesktopUa);
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);

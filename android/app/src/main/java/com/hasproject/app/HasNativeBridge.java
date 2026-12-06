@@ -776,6 +776,72 @@ public class HasNativeBridge {
         }
     }
 
+    private static final java.util.Map<String, String> LOCAL_SITE_COOKIES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @JavascriptInterface
+    public void setLocalSiteCookie(String site, String rawCookie) {
+        if (site == null) return;
+        String key = site.trim().toLowerCase(Locale.ROOT);
+        if (rawCookie == null || rawCookie.trim().isEmpty()) {
+            LOCAL_SITE_COOKIES.remove(key);
+        } else {
+            LOCAL_SITE_COOKIES.put(key, rawCookie.trim());
+        }
+    }
+
+    private String parseLocalCookieHeader(String raw, String domainFilter) {
+        if (raw == null) return "";
+        String s = raw.trim();
+        if (s.isEmpty()) return "";
+        if (s.startsWith("[") || s.startsWith("{")) {
+            try {
+                org.json.JSONArray arr = s.startsWith("[")
+                        ? new org.json.JSONArray(s)
+                        : new JSONObject(s).optJSONArray("cookies");
+                if (arr != null) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject c = arr.optJSONObject(i);
+                        if (c == null) continue;
+                        String name = c.optString("name", "");
+                        if (name.isEmpty()) continue;
+                        String dom = c.optString("domain", "").toLowerCase(Locale.ROOT);
+                        if (domainFilter != null && !domainFilter.isEmpty() && !dom.isEmpty() && !dom.contains(domainFilter)) continue;
+                        if (sb.length() > 0) sb.append("; ");
+                        sb.append(name).append("=").append(c.optString("value", ""));
+                    }
+                    if (sb.length() > 0) return sb.toString();
+                }
+            } catch (Exception ignored) {}
+        }
+        StringBuilder sb = new StringBuilder();
+        String[] lines = s.split("\r?\n");
+        for (String ln : lines) {
+            String t = ln.trim();
+            if (t.isEmpty() || t.startsWith("#")) continue;
+            String[] p = t.split("\t");
+            if (p.length >= 7) {
+                String dom = p[0].toLowerCase(Locale.ROOT);
+                if (domainFilter != null && !domainFilter.isEmpty() && !dom.isEmpty() && !dom.contains(domainFilter)) continue;
+                if (sb.length() > 0) sb.append("; ");
+                sb.append(p[5]).append("=").append(p[6]);
+            }
+        }
+        if (sb.length() > 0) return sb.toString();
+        String first = lines.length > 0 ? lines[0].trim() : "";
+        if (first.contains("=") && !first.contains("\t")) return first;
+        return "";
+    }
+
+    private String getLocalSiteCookieHeader(String url) {
+        if (url == null) return "";
+        String low = url.toLowerCase(Locale.ROOT);
+        if (low.contains("tiktok.com") || low.contains("tiktokcdn") || low.contains("tiktokv.com")) {
+            return parseLocalCookieHeader(LOCAL_SITE_COOKIES.get("tiktok"), "tiktok");
+        }
+        return "";
+    }
+
     private Map<String, String> buildProbeHeaders(String url, String headersJson) {
         Map<String, String> headers = new HashMap<>();
         headers.put("User-Agent", CHROME_UA);
@@ -825,6 +891,10 @@ public class HasNativeBridge {
                     headers.put("Origin", origin);
                 } catch (Exception ignored) {}
             }
+        }
+        if (!headers.containsKey("Cookie")) {
+            String lc = getLocalSiteCookieHeader(url);
+            if (!lc.isEmpty()) headers.put("Cookie", lc);
         }
         return headers;
     }
