@@ -1,0 +1,1342 @@
+package com.hasproject.app;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaMetadataRetriever;
+import android.net.Uri;
+import android.os.Build;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import javax.crypto.Cipher;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
+
+public class HasNativeBridge {
+    private static final String CHROME_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
+    private static final String DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+
+    private final MainActivity activity;
+    private final SharedPreferences prefs;
+    private final ExecutorService executor = Executors.newCachedThreadPool();
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public HasNativeBridge(MainActivity activity) {
+        this.activity = activity;
+        this.prefs = activity.getSharedPreferences("hasproject_prefs", Context.MODE_PRIVATE);
+    }
+
+    @JavascriptInterface
+    public boolean isNative() { return true; }
+
+    @JavascriptInterface
+    public void savePref(String key, String value) { prefs.edit().putString(key, value).apply(); }
+
+    @JavascriptInterface
+    public String loadPref(String key) { return prefs.getString(key, ""); }
+
+    @JavascriptInterface
+    public void setFullscreenLandscape(boolean enabled) {
+        activity.setCanvasFullscreen(enabled);
+    }
+
+    @JavascriptInterface
+    public void pickLocalMediaAsync(final String cbId, final String kind) {
+        activity.launchMediaPicker(cbId, kind);
+    }
+
+    // =========================================================================
+    // LOCAL BINARY ASSET STORE (filesDir/hasstudio_assets — zero localStorage bloat!)
+    // =========================================================================
+    @JavascriptInterface
+    public long saveAssetBase64(String assetId, String dataUrlOrB64) {
+        try {
+            String safeId = assetId.replaceAll("[^A-Za-z0-9._-]", "_");
+            String b64 = dataUrlOrB64 != null ? dataUrlOrB64.trim() : "";
+            int comma = b64.indexOf(',');
+            if (b64.startsWith("data:") && comma > 0) b64 = b64.substring(comma + 1);
+            byte[] raw = Base64.decode(b64, Base64.DEFAULT);
+            File f = new File(activity.getAssetsStoreDir(), safeId + ".bin");
+            try (FileOutputStream fos = new FileOutputStream(f)) { fos.write(raw); }
+            return raw.length;
+        } catch (Exception e) {
+            return -1L;
+        }
+    }
+
+    @JavascriptInterface
+    public String loadAssetBase64(String assetId) {
+        try {
+            String safeId = assetId.replaceAll("[^A-Za-z0-9._-]", "_");
+            File f = new File(activity.getAssetsStoreDir(), safeId + ".bin");
+            if (!f.exists() || f.length() == 0) return "";
+            byte[] raw = readFileBytes(f);
+            return Base64.encodeToString(raw, Base64.NO_WRAP);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public long getAssetSizeBytes(String assetId) {
+        try {
+            String safeId = assetId.replaceAll("[^A-Za-z0-9._-]", "_");
+            File f = new File(activity.getAssetsStoreDir(), safeId + ".bin");
+            return f.exists() ? f.length() : 0L;
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean deleteAsset(String assetId) {
+        try {
+            String safeId = assetId.replaceAll("[^A-Za-z0-9._-]", "_");
+            File f = new File(activity.getAssetsStoreDir(), safeId + ".bin");
+            return !f.exists() || f.delete();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public void clearAllAssets() {
+        try {
+            File[] files = activity.getAssetsStoreDir().listFiles();
+            if (files != null) {
+                for (File f : files) f.delete();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private byte[] readFileBytes(File f) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (FileInputStream fis = new FileInputStream(f)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = fis.read(buf)) != -1) baos.write(buf, 0, n);
+        }
+        return baos.toByteArray();
+    }
+
+    // =========================================================================
+    // SAVE LOG TO DOWNLOAD & GITHUB ACTIONS LOGS ZIP EXTRACTOR
+    // =========================================================================
+    @JavascriptInterface
+    public void saveTextToDownloadsAsync(final String cbId, final String filename, final String content) {
+        executor.execute(() -> {
+            JSONObject r = activity.saveTextToDownloadsSync(filename, content);
+            if (!r.optBoolean("ok", false) && r.optBoolean("needsPicker", false)) {
+                activity.launchSaveDocumentFallback(cbId, r.optString("filename", "hasstudio-log.txt"), content);
+            } else {
+                activity.deliverJsCallback(cbId, r.toString());
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void downloadActionLogsZipToTxtAsync(final String cbId, final String zipUrl, final String pat, final String filename) {
+        executor.execute(() -> {
+            JSONObject res = new JSONObject();
+            HttpURLConnection conn1 = null;
+            HttpURLConnection conn2 = null;
+            try {
+                // Hop 1: Request GitHub API WITHOUT auto-redirect so Authorization header is NEVER leaked to Azure Blob!
+                URL u1 = new URL(zipUrl);
+                conn1 = (HttpURLConnection) u1.openConnection();
+                conn1.setRequestMethod("GET");
+                conn1.setInstanceFollowRedirects(false);
+                conn1.setConnectTimeout(15000);
+                conn1.setReadTimeout(20000);
+                conn1.setRequestProperty("Accept", "application/vnd.github+json");
+                conn1.setRequestProperty("Authorization", "Bearer " + pat);
+                conn1.setRequestProperty("User-Agent", "HasStudio-App/5.1");
+                int code1 = conn1.getResponseCode();
+                InputStream zipStream;
+                if (code1 == 301 || code1 == 302 || code1 == 303 || code1 == 307 || code1 == 308) {
+                    String loc = conn1.getHeaderField("Location");
+                    conn1.disconnect();
+                    conn1 = null;
+                    if (loc == null || loc.isEmpty()) throw new Exception("Redirect Location kosong");
+                    // Hop 2: Download ZIP from Azure Blob WITHOUT Authorization header
+                    conn2 = (HttpURLConnection) new URL(loc).openConnection();
+                    conn2.setRequestMethod("GET");
+                    conn2.setConnectTimeout(15000);
+                    conn2.setReadTimeout(30000);
+                    int code2 = conn2.getResponseCode();
+                    if (code2 < 200 || code2 >= 300) throw new Exception("Gagal unduh ZIP log (HTTP " + code2 + ")");
+                    zipStream = conn2.getInputStream();
+                } else if (code1 >= 200 && code1 < 300) {
+                    zipStream = conn1.getInputStream();
+                } else {
+                    throw new Exception("Log GitHub belum tersedia / kadaluarsa (HTTP " + code1 + ")");
+                }
+
+                StringBuilder sb = new StringBuilder();
+                try (ZipInputStream zis = new ZipInputStream(zipStream)) {
+                    ZipEntry entry;
+                    byte[] buf = new byte[8192];
+                    int totalWritten = 0;
+                    while ((entry = zis.getNextEntry()) != null && totalWritten < 3 * 1024 * 1024) {
+                        if (!entry.isDirectory() && entry.getName().toLowerCase(Locale.ROOT).endsWith(".txt")) {
+                            sb.append("========== ").append(entry.getName()).append(" ==========\n");
+                            int n;
+                            while ((n = zis.read(buf)) != -1 && totalWritten < 3 * 1024 * 1024) {
+                                sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+                                totalWritten += n;
+                            }
+                            sb.append("\n\n");
+                        }
+                        zis.closeEntry();
+                    }
+                }
+                String fullLog = sb.toString();
+                if (fullLog.trim().isEmpty()) throw new Exception("Arsip log kosong.");
+                JSONObject saveRes = activity.saveTextToDownloadsSync(filename, fullLog);
+                if (!saveRes.optBoolean("ok", false) && saveRes.optBoolean("needsPicker", false)) {
+                    activity.launchSaveDocumentFallback(cbId, saveRes.optString("filename", "hasstudio-action-log.txt"), fullLog);
+                    return;
+                }
+                saveRes.put("sizeKB", Math.max(1, fullLog.length() / 1024));
+                activity.deliverJsCallback(cbId, saveRes.toString());
+                return;
+            } catch (Exception e) {
+                try {
+                    res.put("ok", false);
+                    res.put("error", e.getMessage());
+                } catch (Exception ignored) {}
+            } finally {
+                if (conn1 != null) conn1.disconnect();
+                if (conn2 != null) conn2.disconnect();
+            }
+            activity.deliverJsCallback(cbId, res.toString());
+        });
+    }
+
+    // =========================================================================
+    // AES-256-GCM ENCRYPTION / DECRYPTION
+    // =========================================================================
+    @JavascriptInterface
+    public String encryptAesGcm(String plaintext, String secret) {
+        try {
+            byte[] salt = new byte[16];
+            byte[] iv = new byte[12];
+            secureRandom.nextBytes(salt);
+            secureRandom.nextBytes(iv);
+            PBEKeySpec spec = new PBEKeySpec(secret.toCharArray(), salt, 100000, 256);
+            SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            byte[] keyBytes = skf.generateSecret(spec).getEncoded();
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(keyBytes, "AES"), new GCMParameterSpec(128, iv));
+            byte[] ct = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+            byte[] out = new byte[1 + 16 + 12 + ct.length];
+            out[0] = 0x01;
+            System.arraycopy(salt, 0, out, 1, 16);
+            System.arraycopy(iv, 0, out, 17, 12);
+            System.arraycopy(ct, 0, out, 29, ct.length);
+            return Base64.encodeToString(out, Base64.NO_WRAP);
+        } catch (Exception e) {
+            return "ERR:" + e.getMessage();
+        }
+    }
+
+    @JavascriptInterface
+    public String decryptAesGcm(String b64Payload, String secret) {
+        try {
+            byte[] raw = Base64.decode(b64Payload.trim(), Base64.DEFAULT);
+            if (raw.length < 45 || raw[0] != 0x01) return "ERR:Invalid payload";
+            byte[] salt = new byte[16];
+            byte[] iv = new byte[12];
+            byte[] ct = new byte[raw.length - 29];
+            System.arraycopy(raw, 1, salt, 0, 16);
+            System.arraycopy(raw, 17, iv, 0, 12);
+            System.arraycopy(raw, 29, ct, 0, ct.length);
+            PBEKeySpec spec = new PBEKeySpec(secret.toCharArray(), salt, 100000, 256);
+            SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            byte[] keyBytes = skf.generateSecret(spec).getEncoded();
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(keyBytes, "AES"), new GCMParameterSpec(128, iv));
+            return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "ERR:" + e.getMessage();
+        }
+    }
+
+    // =========================================================================
+    // ZERO-CORS HTTP CLIENT (ETag 304 + X-RateLimit-Remaining + Retry-After + DELETE)
+    // =========================================================================
+    @JavascriptInterface
+    public void httpRequestAsync(final String cbId, final String method, final String urlStr, final String headersJson, final String body) {
+        executor.execute(() -> {
+            JSONObject res = new JSONObject();
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(urlStr);
+                conn = (HttpURLConnection) url.openConnection();
+                try {
+                    conn.setRequestMethod(method);
+                } catch (java.net.ProtocolException pe) {
+                    if ("PATCH".equalsIgnoreCase(method)) {
+                        conn.setRequestMethod("POST");
+                        conn.setRequestProperty("X-HTTP-Method-Override", "PATCH");
+                    } else {
+                        throw pe;
+                    }
+                }
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(25000);
+                conn.setInstanceFollowRedirects(true);
+
+                if (headersJson != null && !headersJson.isEmpty()) {
+                    JSONObject hj = new JSONObject(headersJson);
+                    Iterator<String> it = hj.keys();
+                    while (it.hasNext()) {
+                        String k = it.next();
+                        String v = hj.optString(k, "");
+                        if (!v.isEmpty()) conn.setRequestProperty(k, v);
+                    }
+                }
+
+                if (body != null && !body.isEmpty() && ("POST".equalsIgnoreCase(method) || "PATCH".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method))) {
+                    conn.setDoOutput(true);
+                    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream os = conn.getOutputStream()) { os.write(bytes); }
+                }
+
+                int code = conn.getResponseCode();
+                String etag = conn.getHeaderField("ETag");
+                String rateRem = conn.getHeaderField("X-RateLimit-Remaining");
+                String rateReset = conn.getHeaderField("X-RateLimit-Reset");
+                String retryAfter = conn.getHeaderField("Retry-After");
+
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                if (code != 304 && code != 204) {
+                    InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+                    if (is != null) {
+                        byte[] buf = new byte[8192];
+                        int n, total = 0;
+                        while ((n = is.read(buf)) != -1 && total < 2 * 1024 * 1024) {
+                            baos.write(buf, 0, n);
+                            total += n;
+                        }
+                        is.close();
+                    }
+                }
+                res.put("ok", (code >= 200 && code < 300) || code == 304);
+                res.put("notModified", code == 304);
+                res.put("status", code);
+                res.put("text", code == 304 ? "" : baos.toString("UTF-8"));
+                if (etag != null) res.put("etag", etag);
+                if (rateRem != null) res.put("rateRemaining", rateRem);
+                if (rateReset != null) res.put("rateReset", rateReset);
+                if (retryAfter != null) res.put("retryAfter", retryAfter);
+            } catch (Exception e) {
+                try {
+                    res.put("ok", false);
+                    res.put("status", 0);
+                    res.put("error", e.getMessage());
+                } catch (Exception ignored) {}
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+            activity.deliverJsCallback(cbId, res.toString());
+        });
+    }
+
+    // =========================================================================
+    // 4-LAYER UNIVERSAL PROBE & 1-FRAME EXTRACTOR (Image/GIF, HLS Local Seg, Web, Direct)
+    // =========================================================================
+    @JavascriptInterface
+    public void probeMediaAsync(final String cbId, final String rawUrl, final String headersJson) {
+        executor.execute(() -> {
+            JSONObject res = new JSONObject();
+            File tempSeg = null;
+            try {
+                String url = normalizeCloudUrl(rawUrl);
+                Map<String, String> headers = buildProbeHeaders(url, headersJson);
+
+                // Layer 1: Peek Content-Type & magic bytes (handles images, GIFs, extensionless HLS, HTML pages)
+                byte[] peek = new byte[0];
+                String ctype = "";
+                String finalUrl = url;
+                try {
+                    HttpURLConnection c = openFollowingRedirects(url, headers, 12000);
+                    if (c != null) {
+                        finalUrl = c.getURL().toString();
+                        ctype = c.getContentType() != null ? c.getContentType().toLowerCase(Locale.ROOT) : "";
+                        int code = c.getResponseCode();
+                        if (code >= 200 && code < 300) {
+                            try (InputStream is = c.getInputStream()) {
+                                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                                byte[] b = new byte[4096];
+                                int n, tot = 0;
+                                while ((n = is.read(b)) != -1 && tot < 65536) {
+                                    baos.write(b, 0, n);
+                                    tot += n;
+                                    if (ctype.startsWith("video/") || ctype.startsWith("audio/") || ctype.contains("octet-stream")) break;
+                                }
+                                peek = baos.toByteArray();
+                            }
+                        }
+                        c.disconnect();
+                    }
+                } catch (Exception ignored) {}
+
+                String peekHead = new String(peek, 0, Math.min(peek.length, 512), StandardCharsets.ISO_8859_1).trim();
+
+                // Layer 1A: Direct Image / GIF / WebP
+                boolean isImgMagic = ctype.startsWith("image/")
+                        || (peek.length >= 4 && ((peek[0] & 0xFF) == 0x89 && peek[1] == 'P'))
+                        || (peek.length >= 3 && (peek[0] & 0xFF) == 0xFF && (peek[1] & 0xFF) == 0xD8)
+                        || peekHead.startsWith("GIF87a") || peekHead.startsWith("GIF89a")
+                        || (peekHead.startsWith("RIFF") && peekHead.contains("WEBP"));
+                if (isImgMagic) {
+                    byte[] imgRaw = downloadBytesLimited(finalUrl, headers, 6 * 1024 * 1024);
+                    if (imgRaw != null && imgRaw.length > 0) {
+                        Bitmap bmp = BitmapFactory.decodeByteArray(imgRaw, 0, imgRaw.length);
+                        if (bmp != null) {
+                            int w = bmp.getWidth(), h = bmp.getHeight();
+                            String frame = bitmapToPreviewDataUrl(bmp);
+                            bmp.recycle();
+                            res.put("ok", true);
+                            res.put("width", w);
+                            res.put("height", h);
+                            res.put("isImage", true);
+                            res.put("isAnimated", peekHead.startsWith("GIF"));
+                            res.put("isLiveHint", false);
+                            res.put("frame", frame);
+                            activity.deliverJsCallback(cbId, res.toString());
+                            return;
+                        }
+                    }
+                }
+
+                // Layer 3 early routing: If HTML page, auto-extract stream URL first!
+                boolean isHtml = ctype.contains("text/html") || peekHead.toLowerCase(Locale.ROOT).startsWith("<!doctype") || peekHead.toLowerCase(Locale.ROOT).startsWith("<html");
+                String mediaTarget = finalUrl;
+                boolean isHlsManifest = peekHead.startsWith("#EXTM3U") || ctype.contains("mpegurl") || mediaTarget.toLowerCase(Locale.ROOT).contains(".m3u8");
+                boolean isLiveHint = false;
+
+                if (isHtml) {
+                    JSONObject ext = extractStreamInternal(url);
+                    if (ext.optBoolean("ok", false)) {
+                        JSONArray arr = ext.optJSONArray("streams");
+                        if (arr != null && arr.length() > 0) {
+                            JSONObject first = arr.getJSONObject(0);
+                            mediaTarget = first.optString("url", mediaTarget);
+                            isLiveHint = ext.optBoolean("isLive", false) || first.optBoolean("isLive", false);
+                            if (!first.optString("referer", "").isEmpty()) headers.put("Referer", first.optString("referer"));
+                            isHlsManifest = mediaTarget.toLowerCase(Locale.ROOT).contains(".m3u8") || first.optString("type", "").toLowerCase(Locale.ROOT).contains("hls");
+                        }
+                    }
+                }
+
+                // Layer 2: Live HLS / Extensionless Proxy -> Download 1 local segment (+ init fMP4) to beat 0x80000000!
+                if (isHlsManifest) {
+                    HlsSegmentFetch seg = fetchOneHlsSegmentLocal(mediaTarget, headers);
+                    if (seg != null && seg.file != null && seg.file.exists()) {
+                        tempSeg = seg.file;
+                        isLiveHint = isLiveHint || seg.isLive;
+                        JSONObject localRes = runMmrLocal(tempSeg.getAbsolutePath(), isLiveHint);
+                        if (localRes.optBoolean("ok", false)) {
+                            activity.deliverJsCallback(cbId, localRes.toString());
+                            return;
+                        }
+                    }
+                }
+
+                // Layer 4: Direct MediaMetadataRetriever with complete headers
+                JSONObject directRes = runMmrRemote(mediaTarget, headers, isLiveHint);
+                activity.deliverJsCallback(cbId, directRes.toString());
+                return;
+            } catch (Exception e) {
+                try {
+                    res.put("ok", false);
+                    res.put("error", e.getMessage());
+                } catch (Exception ignored) {}
+            } finally {
+                if (tempSeg != null && tempSeg.exists()) tempSeg.delete();
+            }
+            activity.deliverJsCallback(cbId, res.toString());
+        });
+    }
+
+    private Map<String, String> buildProbeHeaders(String url, String headersJson) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("User-Agent", CHROME_UA);
+        try {
+            if (headersJson != null && !headersJson.isEmpty()) {
+                JSONObject hj = new JSONObject(headersJson);
+                if (!hj.optString("referer", "").isEmpty()) headers.put("Referer", hj.optString("referer"));
+                if (!hj.optString("origin", "").isEmpty()) headers.put("Origin", hj.optString("origin"));
+                if (!hj.optString("userAgent", "").isEmpty()) headers.put("User-Agent", hj.optString("userAgent"));
+                if (!hj.optString("cookie", "").isEmpty()) headers.put("Cookie", hj.optString("cookie"));
+            }
+        } catch (Exception ignored) {}
+        String low = url.toLowerCase(Locale.ROOT);
+        if (!headers.containsKey("Referer")) {
+            if (low.contains("pstatic.net") || low.contains("chzzk.naver.com")) {
+                headers.put("Referer", "https://chzzk.naver.com/");
+                headers.put("Origin", "https://chzzk.naver.com");
+            } else if (low.contains("bilivideo")) {
+                headers.put("Referer", "https://www.bilibili.com/");
+                headers.put("Origin", "https://www.bilibili.com");
+            } else if (low.contains("vidio.com") || low.contains("vidio-com.akamaized.net")) {
+                headers.put("Referer", "https://www.vidio.com/");
+                headers.put("Origin", "https://www.vidio.com");
+            }
+        }
+        return headers;
+    }
+
+    private static class HlsSegmentFetch {
+        File file;
+        boolean isLive;
+    }
+
+    private HlsSegmentFetch fetchOneHlsSegmentLocal(String m3u8Url, Map<String, String> headers) {
+        try {
+            HttpResp r = doHttp("GET", m3u8Url, headers, null);
+            if (r.code < 200 || r.code >= 300 || r.text == null || !r.text.contains("#EXTM3U")) return null;
+            String baseUrl = r.finalUrl != null ? r.finalUrl : m3u8Url;
+            String txt = r.text;
+
+            // If Master playlist, follow the first variant
+            if (txt.contains("#EXT-X-STREAM-INF")) {
+                String[] lines = txt.split("\\r?\\n");
+                for (int i = 0; i < lines.length; i++) {
+                    if (lines[i].trim().startsWith("#EXT-X-STREAM-INF")) {
+                        for (int j = i + 1; j < lines.length; j++) {
+                            String cand = lines[j].trim();
+                            if (!cand.isEmpty() && !cand.startsWith("#")) {
+                                String subUrl = new URL(new URL(baseUrl), cand).toString();
+                                HttpResp r2 = doHttp("GET", subUrl, headers, null);
+                                if (r2.code >= 200 && r2.code < 300 && r2.text != null) {
+                                    txt = r2.text;
+                                    baseUrl = r2.finalUrl != null ? r2.finalUrl : subUrl;
+                                }
+                                break;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+
+            boolean isLive = !txt.contains("#EXT-X-ENDLIST");
+            String initUri = null;
+            String segUri = null;
+            for (String rawLn : txt.split("\\r?\\n")) {
+                String ln = rawLn.trim();
+                if (ln.startsWith("#EXT-X-MAP:")) {
+                    String u = extractAttr(ln, "URI");
+                    if (u != null && !u.isEmpty()) initUri = new URL(new URL(baseUrl), u).toString();
+                } else if (!ln.isEmpty() && !ln.startsWith("#")) {
+                    segUri = new URL(new URL(baseUrl), ln).toString();
+                    break;
+                }
+            }
+            if (segUri == null) return null;
+
+            File outFile = new File(activity.getCacheDir(), "probe_seg_" + System.currentTimeMillis() + (initUri != null ? ".mp4" : ".ts"));
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                if (initUri != null) {
+                    byte[] initBytes = downloadBytesLimited(initUri, headers, 1024 * 1024);
+                    if (initBytes != null) fos.write(initBytes);
+                }
+                byte[] segBytes = downloadBytesLimited(segUri, headers, 3 * 1024 * 1024);
+                if (segBytes == null || segBytes.length == 0) {
+                    outFile.delete();
+                    return null;
+                }
+                fos.write(segBytes);
+            }
+            HlsSegmentFetch res = new HlsSegmentFetch();
+            res.file = outFile;
+            res.isLive = isLive;
+            return res;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private JSONObject runMmrLocal(String filePath, boolean isLiveHint) {
+        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        try {
+            mmr.setDataSource(filePath);
+            return extractMmrResult(mmr, isLiveHint);
+        } catch (Exception e) {
+            JSONObject err = new JSONObject();
+            try { err.put("ok", false); err.put("error", e.getMessage()); } catch (Exception ignored) {}
+            return err;
+        } finally {
+            try { mmr.release(); } catch (Exception ignored) {}
+        }
+    }
+
+    private JSONObject runMmrRemote(String url, Map<String, String> headers, boolean isLiveHint) {
+        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        try {
+            mmr.setDataSource(url, headers);
+            return extractMmrResult(mmr, isLiveHint || url.contains(".m3u8") || url.contains(".mpd"));
+        } catch (Exception e) {
+            JSONObject err = new JSONObject();
+            try { err.put("ok", false); err.put("error", "Frame HP gagal (" + e.getMessage() + "). Coba tombol 🧪 Tes Server untuk ambil 1 frame langsung dari runner!"); } catch (Exception ignored) {}
+            return err;
+        } finally {
+            try { mmr.release(); } catch (Exception ignored) {}
+        }
+    }
+
+    private JSONObject extractMmrResult(MediaMetadataRetriever mmr, boolean isLiveHint) throws Exception {
+        String wStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+        String hStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+        String rotStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+        String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+
+        int w = wStr != null ? Integer.parseInt(wStr) : 0;
+        int h = hStr != null ? Integer.parseInt(hStr) : 0;
+        int rot = rotStr != null ? Integer.parseInt(rotStr) : 0;
+        if (rot == 90 || rot == 270) { int tmp = w; w = h; h = tmp; }
+        long durMs = durStr != null ? Long.parseLong(durStr) : 0;
+
+        Bitmap bmp = null;
+        try {
+            if (Build.VERSION.SDK_INT >= 27) {
+                bmp = mmr.getScaledFrameAtTime(500000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180);
+            }
+            if (bmp == null) {
+                Bitmap rawBmp = mmr.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                if (rawBmp != null) {
+                    int tw = Math.min(320, rawBmp.getWidth());
+                    int th = Math.max(1, (int) ((long) rawBmp.getHeight() * tw / Math.max(1, rawBmp.getWidth())));
+                    bmp = Bitmap.createScaledBitmap(rawBmp, tw, th, true);
+                    if (bmp != rawBmp) rawBmp.recycle();
+                }
+            }
+        } catch (Exception ignored) {}
+
+        String frameDataUrl = "";
+        if (bmp != null) {
+            if (w == 0 || h == 0) { w = bmp.getWidth(); h = bmp.getHeight(); }
+            frameDataUrl = bitmapToPreviewDataUrl(bmp);
+            bmp.recycle();
+        }
+        JSONObject res = new JSONObject();
+        res.put("ok", w > 0 && h > 0);
+        res.put("width", w);
+        res.put("height", h);
+        res.put("durationSec", durMs / 1000.0);
+        res.put("isLiveHint", isLiveHint || durMs <= 0);
+        res.put("frame", frameDataUrl);
+        return res;
+    }
+
+    private String bitmapToPreviewDataUrl(Bitmap bmp) {
+        int tw = Math.min(320, Math.max(1, bmp.getWidth()));
+        int th = Math.max(1, (int) ((long) bmp.getHeight() * tw / Math.max(1, bmp.getWidth())));
+        Bitmap scaled = (tw != bmp.getWidth() || th != bmp.getHeight()) ? Bitmap.createScaledBitmap(bmp, tw, th, true) : bmp;
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        scaled.compress(Bitmap.CompressFormat.JPEG, 58, baos);
+        if (scaled != bmp) scaled.recycle();
+        return "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+    }
+
+    private HttpURLConnection openFollowingRedirects(String urlStr, Map<String, String> headers, int timeoutMs) throws Exception {
+        String current = urlStr;
+        for (int hops = 0; hops < 6; hops++) {
+            URL u = new URL(current);
+            HttpURLConnection c = (HttpURLConnection) u.openConnection();
+            c.setRequestMethod("GET");
+            c.setConnectTimeout(timeoutMs);
+            c.setReadTimeout(timeoutMs);
+            c.setInstanceFollowRedirects(false);
+            if (headers != null) {
+                for (Map.Entry<String, String> e : headers.entrySet()) {
+                    if (e.getValue() != null && !e.getValue().isEmpty()) c.setRequestProperty(e.getKey(), e.getValue());
+                }
+            }
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = c.getHeaderField("Location");
+                c.disconnect();
+                if (loc == null || loc.isEmpty()) return null;
+                current = new URL(u, loc).toString();
+                continue;
+            }
+            return c;
+        }
+        return null;
+    }
+
+    private byte[] downloadBytesLimited(String urlStr, Map<String, String> headers, int maxBytes) {
+        HttpURLConnection c = null;
+        try {
+            c = openFollowingRedirects(urlStr, headers, 15000);
+            if (c == null) return null;
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            try (InputStream is = c.getInputStream()) {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n, total = 0;
+                while ((n = is.read(buf)) != -1 && total < maxBytes) {
+                    int take = Math.min(n, maxBytes - total);
+                    baos.write(buf, 0, take);
+                    total += take;
+                }
+                return baos.toByteArray();
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    // =========================================================================
+    // UNIVERSAL STREAM & QUALITY EXTRACTOR (YouTube, TikTok, Kick, Twitch, HLS, DASH, Generic)
+    // =========================================================================
+    @JavascriptInterface
+    public void extractStreamAsync(final String cbId, final String rawUrl) {
+        executor.execute(() -> {
+            JSONObject res = extractStreamInternal(rawUrl);
+            activity.deliverJsCallback(cbId, res.toString());
+        });
+    }
+
+    private JSONObject extractStreamInternal(String rawUrl) {
+        try {
+            String url = rawUrl != null ? rawUrl.trim() : "";
+            if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://" + url;
+            String low = url.toLowerCase(Locale.ROOT);
+            if (low.contains("youtube.com") || low.contains("youtu.be")) return extractYouTube(url);
+            if (low.contains("tiktok.com")) return extractTikTok(url);
+            if (low.contains("kick.com")) return extractKick(url);
+            if (low.contains("twitch.tv")) return extractTwitch(url);
+            if (low.contains(".m3u8") || low.contains("hls_playlist")) return extractHlsDirect(url, null, "HLS", url, false);
+            if (low.contains(".mpd")) return extractDashDirect(url, null);
+            return extractGenericPage(url);
+        } catch (Exception e) {
+            JSONObject res = new JSONObject();
+            try {
+                res.put("ok", false);
+                res.put("needsSniffer", true);
+                res.put("error", "Gagal ekstrak: " + e.getMessage());
+            } catch (Exception ignored) {}
+            return res;
+        }
+    }
+
+    private static class HttpResp {
+        int code;
+        String text;
+        String finalUrl;
+        String contentType;
+    }
+
+    private HttpResp doHttp(String method, String urlStr, Map<String, String> headers, String body) throws Exception {
+        String currentUrl = urlStr;
+        for (int hops = 0; hops < 6; hops++) {
+            URL u = new URL(currentUrl);
+            HttpURLConnection conn = (HttpURLConnection) u.openConnection();
+            conn.setRequestMethod(method);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(20000);
+            conn.setInstanceFollowRedirects(false);
+            if (headers != null) {
+                for (Map.Entry<String, String> e : headers.entrySet()) {
+                    if (e.getValue() != null && !e.getValue().isEmpty()) conn.setRequestProperty(e.getKey(), e.getValue());
+                }
+            }
+            if (body != null && "POST".equalsIgnoreCase(method)) {
+                conn.setDoOutput(true);
+                try (OutputStream os = conn.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); }
+            }
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) break;
+                currentUrl = new URL(u, loc).toString();
+                if (code == 303) { method = "GET"; body = null; }
+                continue;
+            }
+            String ctype = conn.getContentType() != null ? conn.getContentType().toLowerCase(Locale.ROOT) : "";
+            InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            if (is != null) {
+                int cap = (ctype.startsWith("video/") || ctype.startsWith("audio/") || ctype.startsWith("image/") || ctype.contains("octet-stream")) ? 4096 : 2097152;
+                byte[] buf = new byte[8192];
+                int n, total = 0;
+                while ((n = is.read(buf)) != -1 && total < cap) {
+                    baos.write(buf, 0, Math.min(n, cap - total));
+                    total += n;
+                }
+                is.close();
+            }
+            conn.disconnect();
+            HttpResp resp = new HttpResp();
+            resp.code = code;
+            resp.text = baos.toString("UTF-8");
+            resp.finalUrl = currentUrl;
+            resp.contentType = ctype;
+            return resp;
+        }
+        HttpResp resp = new HttpResp();
+        resp.code = 0; resp.text = ""; resp.finalUrl = currentUrl; resp.contentType = "";
+        return resp;
+    }
+
+    private JSONObject extractYouTube(String rawUrl) throws Exception {
+        JSONObject out = new JSONObject();
+        out.put("platform", "YouTube"); out.put("originalUrl", rawUrl); out.put("ipLocked", true);
+        String videoId = extractYouTubeId(rawUrl);
+        if (videoId == null) {
+            out.put("ok", false); out.put("needsSniffer", true);
+            out.put("error", "Video ID YouTube tidak dikenali dari link ini.");
+            return out;
+        }
+        JSONObject playerJson = null;
+        String usedClient = "";
+        String[][] clients = new String[][]{
+            {"VISIONOS", "0.1", "visionOS", "2.0", "Apple", "RealityDevice14,1", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"},
+            {"IOS", "20.10.4", "iPhone", "18.3.2.22D82", "Apple", "iPhone16,2", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"},
+            {"ANDROID", "20.10.38", "Android", "14", "Google", "Pixel 8", "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip"}
+        };
+        for (String[] c : clients) {
+            try {
+                JSONObject clientObj = new JSONObject();
+                clientObj.put("clientName", c[0]); clientObj.put("clientVersion", c[1]);
+                clientObj.put("osName", c[2]); clientObj.put("osVersion", c[3]);
+                clientObj.put("deviceMake", c[4]); clientObj.put("deviceModel", c[5]);
+                clientObj.put("hl", "en"); clientObj.put("gl", "US");
+                if ("ANDROID".equals(c[0])) clientObj.put("androidSdkVersion", 34);
+                JSONObject reqBody = new JSONObject();
+                reqBody.put("videoId", videoId);
+                reqBody.put("context", new JSONObject().put("client", clientObj));
+                reqBody.put("contentCheckOk", true); reqBody.put("racyCheckOk", true);
+                Map<String, String> h = new HashMap<>();
+                h.put("Content-Type", "application/json"); h.put("User-Agent", c[6]); h.put("Origin", "https://www.youtube.com");
+                HttpResp r = doHttp("POST", "https://www.youtube.com/youtubei/v1/player?prettyPrint=false", h, reqBody.toString());
+                if (r.code == 200 && r.text != null && !r.text.isEmpty()) {
+                    JSONObject pj = new JSONObject(r.text);
+                    JSONObject sd = pj.optJSONObject("streamingData");
+                    if (sd != null && (sd.has("hlsManifestUrl") || hasDirectFormatUrl(sd))) {
+                        playerJson = pj; usedClient = c[0]; break;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        if (playerJson == null) {
+            try {
+                Map<String, String> h = new HashMap<>();
+                h.put("User-Agent", DESKTOP_UA); h.put("Accept-Language", "en-US,en;q=0.9");
+                HttpResp r = doHttp("GET", "https://www.youtube.com/watch?v=" + videoId + "&bpctr=9999999999&has_verified=1", h, null);
+                if (r.code == 200 && r.text != null) {
+                    String jsonStr = extractJsonObjectAfter(r.text, "ytInitialPlayerResponse");
+                    if (jsonStr != null) {
+                        JSONObject pj = new JSONObject(jsonStr);
+                        if (pj.has("streamingData")) { playerJson = pj; usedClient = "WEB-HTML"; }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        if (playerJson == null || !playerJson.has("streamingData")) {
+            out.put("ok", false); out.put("needsSniffer", true);
+            out.put("error", "YouTube meminta verifikasi/login pada link ini. Coba lewat Web Sniffer.");
+            return out;
+        }
+        JSONObject details = playerJson.optJSONObject("videoDetails");
+        String title = details != null ? details.optString("title", "YouTube Video") : "YouTube Video";
+        boolean isLive = details != null && (details.optBoolean("isLive", false) || details.optBoolean("isLiveContent", false));
+        JSONObject sd = playerJson.getJSONObject("streamingData");
+        List<JSONObject> items = new ArrayList<>();
+        Set<String> seenKeys = new HashSet<>();
+
+        String hlsUrl = sd.optString("hlsManifestUrl", "");
+        if (!hlsUrl.isEmpty()) {
+            Map<String, String> hh = new HashMap<>(); hh.put("User-Agent", DESKTOP_UA);
+            JSONObject hlsRes = extractHlsDirect(hlsUrl, hh, "YouTube", rawUrl, true);
+            if (hlsRes.optBoolean("ok", false)) {
+                isLive = isLive || hlsRes.optBoolean("isLive", false);
+                JSONArray hlsArr = hlsRes.optJSONArray("streams");
+                if (hlsArr != null) {
+                    for (int i = 0; i < hlsArr.length(); i++) {
+                        JSONObject it = hlsArr.getJSONObject(i);
+                        it.put("ipLocked", true); it.put("originalUrl", rawUrl);
+                        items.add(it);
+                        seenKeys.add("hls_" + it.optInt("height", 0) + "_" + it.optInt("fps", 0));
+                    }
+                }
+            }
+        }
+        String bestAudioUrl = ""; int bestAudioBitrate = 0;
+        JSONArray adaptive = sd.optJSONArray("adaptiveFormats");
+        List<JSONObject> audioOnlyItems = new ArrayList<>();
+        if (adaptive != null) {
+            for (int i = 0; i < adaptive.length(); i++) {
+                JSONObject f = adaptive.getJSONObject(i);
+                String u = f.optString("url", ""), mime = f.optString("mimeType", "");
+                if (u.isEmpty() || !mime.startsWith("audio/")) continue;
+                int br = f.optInt("bitrate", 0);
+                boolean isM4a = mime.contains("mp4a");
+                if (br + (isM4a ? 100000 : 0) > bestAudioBitrate) { bestAudioBitrate = br + (isM4a ? 100000 : 0); bestAudioUrl = u; }
+                JSONObject aItem = new JSONObject();
+                aItem.put("label", "Audio " + (isM4a ? "M4A" : "WebM") + " " + Math.max(64, br / 1000) + "k");
+                aItem.put("resolution", "Audio Only"); aItem.put("height", -1); aItem.put("fps", 0);
+                aItem.put("bitrateKbps", br / 1000); aItem.put("type", isM4a ? "M4A" : "Audio");
+                aItem.put("url", u); aItem.put("audioUrl", ""); aItem.put("isLive", isLive);
+                aItem.put("ipLocked", true); aItem.put("originalUrl", rawUrl);
+                audioOnlyItems.add(aItem);
+            }
+        }
+        JSONArray formats = sd.optJSONArray("formats");
+        if (formats != null) {
+            for (int i = 0; i < formats.length(); i++) {
+                JSONObject f = formats.getJSONObject(i);
+                String u = f.optString("url", ""); if (u.isEmpty()) continue;
+                int w = f.optInt("width", 0), h = f.optInt("height", 0), fps = f.optInt("fps", 30);
+                String key = "mp4_" + h + "_" + fps;
+                if (!seenKeys.add(key)) continue;
+                JSONObject item = new JSONObject();
+                item.put("label", f.optString("qualityLabel", h > 0 ? (h + "p") : "Video") + " (MP4 Muxed)");
+                item.put("resolution", w > 0 && h > 0 ? (w + "x" + h) : (h + "p"));
+                item.put("height", h); item.put("fps", fps); item.put("bitrateKbps", f.optInt("bitrate", 0) / 1000);
+                item.put("type", "MP4"); item.put("url", u); item.put("audioUrl", "");
+                item.put("isLive", isLive); item.put("ipLocked", true); item.put("originalUrl", rawUrl);
+                items.add(item);
+            }
+        }
+        if (adaptive != null) {
+            for (int i = 0; i < adaptive.length(); i++) {
+                JSONObject f = adaptive.getJSONObject(i);
+                String u = f.optString("url", ""), mime = f.optString("mimeType", "");
+                if (u.isEmpty() || !mime.startsWith("video/")) continue;
+                int w = f.optInt("width", 0), h = f.optInt("height", 0), fps = f.optInt("fps", 30);
+                String codecTag = mime.contains("avc1") ? "H.264" : (mime.contains("vp9") ? "VP9" : (mime.contains("av01") ? "AV1" : "Video"));
+                if (!seenKeys.add("adap_" + h + "_" + fps + "_" + codecTag)) continue;
+                JSONObject item = new JSONObject();
+                item.put("label", f.optString("qualityLabel", h + "p") + " (" + codecTag + (bestAudioUrl.isEmpty() ? "" : "+Audio") + ")");
+                item.put("resolution", w > 0 && h > 0 ? (w + "x" + h) : (h + "p"));
+                item.put("height", h); item.put("fps", fps); item.put("bitrateKbps", f.optInt("bitrate", 0) / 1000);
+                item.put("type", codecTag); item.put("url", u); item.put("audioUrl", bestAudioUrl);
+                item.put("isLive", isLive); item.put("ipLocked", true); item.put("originalUrl", rawUrl);
+                items.add(item);
+            }
+        }
+        Collections.sort(items, (a, b) -> {
+            int dh = Integer.compare(b.optInt("height", 0), a.optInt("height", 0));
+            return dh != 0 ? dh : Integer.compare(b.optInt("bitrateKbps", 0), a.optInt("bitrateKbps", 0));
+        });
+        Collections.sort(audioOnlyItems, (a, b) -> Integer.compare(b.optInt("bitrateKbps", 0), a.optInt("bitrateKbps", 0)));
+        for (int i = 0; i < Math.min(2, audioOnlyItems.size()); i++) items.add(audioOnlyItems.get(i));
+        JSONArray arr = new JSONArray();
+        for (JSONObject it : items) arr.put(it);
+        out.put("ok", arr.length() > 0); out.put("title", title); out.put("isLive", isLive); out.put("engine", usedClient); out.put("streams", arr);
+        if (arr.length() == 0) { out.put("needsSniffer", true); out.put("error", "Stream tidak memiliki URL langsung. Coba lewat Web Sniffer."); }
+        return out;
+    }
+
+    private String extractYouTubeId(String url) {
+        Matcher m = Pattern.compile("(?:v=|/live/|/shorts/|youtu\\.be/|/embed/)([A-Za-z0-9_-]{11})").matcher(url);
+        return m.find() ? m.group(1) : null;
+    }
+
+    private boolean hasDirectFormatUrl(JSONObject sd) {
+        for (String k : new String[]{"formats", "adaptiveFormats"}) {
+            JSONArray a = sd.optJSONArray(k);
+            if (a != null) {
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject fo = a.optJSONObject(i);
+                    if (fo != null && !fo.optString("url", "").isEmpty()) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private JSONObject extractTikTok(String rawUrl) throws Exception {
+        JSONObject out = new JSONObject();
+        out.put("platform", "TikTok"); out.put("originalUrl", rawUrl); out.put("ipLocked", false);
+        Map<String, String> h = new HashMap<>();
+        h.put("User-Agent", DESKTOP_UA); h.put("Referer", "https://www.tiktok.com/");
+        HttpResp pageResp = doHttp("GET", rawUrl, h, null);
+        String finalUrl = pageResp.finalUrl != null ? pageResp.finalUrl : rawUrl;
+        String html = pageResp.text != null ? pageResp.text : "";
+        List<JSONObject> items = new ArrayList<>();
+        String title = "TikTok Stream";
+        boolean isLive = finalUrl.toLowerCase(Locale.ROOT).contains("/live");
+        Matcher um = Pattern.compile("tiktok\\.com/@([A-Za-z0-9._-]+)").matcher(finalUrl);
+        String username = um.find() ? um.group(1) : "";
+        if (!username.isEmpty() && (isLive || !finalUrl.contains("/video/"))) {
+            try {
+                HttpResp ar = doHttp("GET", "https://www.tiktok.com/api-live/user/room/?aid=1988&sourceType=54&uniqueId=" + URLEncoder.encode(username, "UTF-8"), h, null);
+                if (ar.code == 200 && ar.text != null && ar.text.contains("stream_data")) {
+                    JSONObject lr = new JSONObject(ar.text).optJSONObject("data").optJSONObject("liveRoom");
+                    if (lr != null) {
+                        title = lr.optString("title", "@" + username + " LIVE"); isLive = true;
+                        parseTikTokStreamDataNode(lr.optJSONObject("streamData"), items, rawUrl);
+                        if (items.isEmpty()) parseTikTokStreamDataNode(lr.optJSONObject("hevcStreamData"), items, rawUrl);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        if (items.isEmpty() && !html.isEmpty()) {
+            Matcher sm = Pattern.compile("\"stream_data\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"").matcher(html);
+            if (sm.find()) {
+                try {
+                    parseTikTokStreamDataJson(new JSONObject("{\"s\":\"" + sm.group(1) + "\"}").getString("s"), items, rawUrl);
+                    isLive = true;
+                } catch (Exception ignored) {}
+            }
+        }
+        JSONArray arr = new JSONArray(); for (JSONObject it : items) arr.put(it);
+        out.put("ok", arr.length() > 0); out.put("title", title); out.put("isLive", isLive); out.put("streams", arr);
+        if (arr.length() == 0) { out.put("needsSniffer", true); out.put("error", "TikTok offline atau dibatasi captcha. Coba lewat Web Sniffer."); }
+        return out;
+    }
+
+    private void parseTikTokStreamDataNode(JSONObject node, List<JSONObject> items, String rawUrl) {
+        if (node == null) return;
+        JSONObject pull = node.optJSONObject("pull_data");
+        if (pull != null && !pull.optString("stream_data", "").isEmpty()) parseTikTokStreamDataJson(pull.optString("stream_data"), items, rawUrl);
+    }
+
+    private void parseTikTokStreamDataJson(String jsonStr, List<JSONObject> items, String rawUrl) {
+        try {
+            JSONObject data = new JSONObject(jsonStr).optJSONObject("data");
+            if (data == null) return;
+            String[][] order = {{"origin", "Original", "1080"}, {"full_hd1", "1080p", "1080"}, {"hd1", "720p", "720"}, {"sd2", "540p", "540"}, {"sd1", "480p", "480"}, {"ld", "360p", "360"}};
+            Set<String> seen = new HashSet<>();
+            for (String[] q : order) {
+                JSONObject main = data.optJSONObject(q[0]) != null ? data.optJSONObject(q[0]).optJSONObject("main") : null;
+                if (main == null) continue;
+                int ht = Integer.parseInt(q[2]);
+                for (String[] t : new String[][]{{"hls", "HLS"}, {"flv", "FLV"}}) {
+                    String u = main.optString(t[0], "");
+                    if (!u.isEmpty() && seen.add(u)) {
+                        JSONObject it = new JSONObject();
+                        it.put("label", q[1] + " (" + t[1] + ")"); it.put("resolution", q[2] + "p"); it.put("height", ht);
+                        it.put("type", t[1]); it.put("url", u); it.put("audioUrl", "");
+                        it.put("referer", "https://www.tiktok.com/"); it.put("userAgent", DESKTOP_UA);
+                        it.put("isLive", true); it.put("ipLocked", false); it.put("originalUrl", rawUrl);
+                        items.add(it);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private JSONObject extractKick(String rawUrl) throws Exception {
+        JSONObject out = new JSONObject();
+        out.put("platform", "Kick"); out.put("originalUrl", rawUrl); out.put("ipLocked", false);
+        Map<String, String> h = new HashMap<>();
+        h.put("User-Agent", DESKTOP_UA); h.put("Accept", "application/json, text/plain, */*"); h.put("Referer", "https://kick.com/");
+        Matcher cm = Pattern.compile("kick\\.com/([A-Za-z0-9_-]+)").matcher(rawUrl);
+        if (!cm.find()) { out.put("ok", false); out.put("needsSniffer", true); out.put("error", "Channel Kick tidak ditemukan."); return out; }
+        String slug = cm.group(1);
+        for (String ep : new String[]{"https://kick.com/api/v2/channels/" + slug, "https://kick.com/api/v2/channels/" + slug + "/livestream"}) {
+            HttpResp r = doHttp("GET", ep, h, null);
+            if (r.code == 200 && r.text != null && r.text.trim().startsWith("{")) {
+                JSONObject j = new JSONObject(r.text);
+                String pb = j.optString("playback_url", "");
+                if (pb.isEmpty() && j.optJSONObject("data") != null) pb = j.optJSONObject("data").optString("playback_url", "");
+                if (!pb.isEmpty()) {
+                    JSONObject res = extractHlsDirect(pb, h, "Kick", rawUrl, false);
+                    res.put("title", "Kick: " + slug); res.put("isLive", true);
+                    return res;
+                }
+            }
+        }
+        out.put("ok", false); out.put("needsSniffer", true);
+        out.put("error", "Kick diproteksi Cloudflare atau offline. Buka lewat Web Sniffer di bawah.");
+        return out;
+    }
+
+    private JSONObject extractTwitch(String rawUrl) throws Exception {
+        JSONObject out = new JSONObject();
+        out.put("platform", "Twitch"); out.put("originalUrl", rawUrl); out.put("ipLocked", false);
+        Matcher cm = Pattern.compile("twitch\\.tv/([A-Za-z0-9_]+)").matcher(rawUrl);
+        if (!cm.find()) { out.put("ok", false); out.put("needsSniffer", true); out.put("error", "Channel Twitch tidak ditemukan."); return out; }
+        String channel = cm.group(1).toLowerCase(Locale.ROOT);
+        JSONObject gql = new JSONObject();
+        gql.put("operationName", "PlaybackAccessToken_Template");
+        gql.put("query", "query PlaybackAccessToken_Template($login: String!, $isLive: Boolean!, $vodID: ID!, $isVod: Boolean!, $playerType: String!) { streamPlaybackAccessToken(channelName: $login, params: {platform: \"web\", playerBackend: \"mediaplayer\", playerType: $playerType}) @include(if: $isLive) { value signature } }");
+        gql.put("variables", new JSONObject().put("isLive", true).put("login", channel).put("isVod", false).put("vodID", "").put("playerType", "site"));
+        Map<String, String> h = new HashMap<>();
+        h.put("Client-ID", "kimne78kx3ncx6brgo4mv6wki5h1ko"); h.put("Content-Type", "application/json"); h.put("User-Agent", DESKTOP_UA);
+        HttpResp r = doHttp("POST", "https://gql.twitch.tv/gql", h, gql.toString());
+        if (r.code == 200 && r.text != null) {
+            JSONObject data = new JSONObject(r.text).optJSONObject("data");
+            JSONObject tok = data != null ? data.optJSONObject("streamPlaybackAccessToken") : null;
+            if (tok != null && !tok.optString("signature", "").isEmpty()) {
+                String m3u8 = "https://usher.ttvnw.net/api/channel/hls/" + channel + ".m3u8?allow_source=true&fast_bread=true&p="
+                        + (100000 + secureRandom.nextInt(899999)) + "&player_backend=mediaplayer&playlist_include_framerate=true&sig="
+                        + URLEncoder.encode(tok.getString("signature"), "UTF-8") + "&token=" + URLEncoder.encode(tok.getString("value"), "UTF-8");
+                JSONObject res = extractHlsDirect(m3u8, null, "Twitch", rawUrl, false);
+                res.put("title", "Twitch: " + channel);
+                return res;
+            }
+        }
+        out.put("ok", false); out.put("needsSniffer", true);
+        out.put("error", "Channel Twitch offline atau gagal mengambil token.");
+        return out;
+    }
+
+    private JSONObject extractHlsDirect(String m3u8Url, Map<String, String> extraHeaders, String platform, String originalUrl, boolean ipLocked) throws Exception {
+        JSONObject out = new JSONObject();
+        out.put("platform", platform); out.put("originalUrl", originalUrl); out.put("ipLocked", ipLocked);
+        Map<String, String> h = new HashMap<>(); h.put("User-Agent", DESKTOP_UA);
+        if (extraHeaders != null) h.putAll(extraHeaders);
+        HttpResp r = doHttp("GET", m3u8Url, h, null);
+        if (r.code < 200 || r.code >= 300 || r.text == null || !r.text.contains("#EXTM3U")) {
+            out.put("ok", false); out.put("error", "Gagal memuat playlist HLS (HTTP " + r.code + ")."); return out;
+        }
+        String text = r.text;
+        String baseUrl = r.finalUrl != null ? r.finalUrl : m3u8Url;
+        String[] lines = text.split("\\r?\\n");
+        Map<String, String> audioGroups = new HashMap<>();
+        for (String line : lines) {
+            if (line.startsWith("#EXT-X-MEDIA:") && line.contains("TYPE=AUDIO")) {
+                String gid = extractAttr(line, "GROUP-ID"), auri = extractAttr(line, "URI");
+                if (gid != null && auri != null && !auri.isEmpty()) {
+                    String fullA = new URL(new URL(baseUrl), auri).toString();
+                    if (!audioGroups.containsKey(gid) || line.contains("DEFAULT=YES")) audioGroups.put(gid, fullA);
+                }
+            }
+        }
+        List<JSONObject> variants = new ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.startsWith("#EXT-X-STREAM-INF:")) {
+                String next = "";
+                for (int j = i + 1; j < lines.length; j++) {
+                    String cand = lines[j].trim();
+                    if (!cand.isEmpty() && !cand.startsWith("#")) { next = cand; break; }
+                }
+                if (next.isEmpty()) continue;
+                String fullUrl = new URL(new URL(baseUrl), next).toString();
+                String resStr = extractAttrRaw(line, "RESOLUTION"), bwStr = extractAttrRaw(line, "BANDWIDTH"), fpsStr = extractAttrRaw(line, "FRAME-RATE"), audGrp = extractAttr(line, "AUDIO");
+                int w = 0, ht = 0, bwKbps = 0, fps = 0;
+                if (resStr != null && resStr.contains("x")) {
+                    String[] p = resStr.split("x");
+                    try { w = Integer.parseInt(p[0].trim()); ht = Integer.parseInt(p[1].trim()); } catch (Exception ignored) {}
+                }
+                if (bwStr != null) try { bwKbps = Integer.parseInt(bwStr.trim()) / 1000; } catch (Exception ignored) {}
+                if (fpsStr != null) try { fps = Math.round(Float.parseFloat(fpsStr.trim())); } catch (Exception ignored) {}
+                String lbl = ht > 0 ? (ht + "p" + (fps >= 48 ? fps : "")) : (bwKbps > 0 ? (bwKbps + " kbps") : "HLS Varian");
+                if (bwKbps > 0) lbl += " (" + bwKbps + "k)";
+                JSONObject it = new JSONObject();
+                it.put("label", lbl); it.put("resolution", (w > 0 && ht > 0) ? (w + "x" + ht) : lbl);
+                it.put("height", ht); it.put("fps", fps); it.put("bitrateKbps", bwKbps);
+                it.put("type", "HLS .m3u8"); it.put("url", fullUrl);
+                it.put("audioUrl", (audGrp != null && audioGroups.containsKey(audGrp)) ? audioGroups.get(audGrp) : "");
+                it.put("isLive", true); it.put("ipLocked", ipLocked); it.put("originalUrl", originalUrl);
+                variants.add(it);
+            }
+        }
+        boolean isLive = !text.contains("#EXT-X-ENDLIST");
+        if (!variants.isEmpty()) {
+            try {
+                HttpResp vr = doHttp("GET", variants.get(0).getString("url"), h, null);
+                if (vr.code == 200 && vr.text != null) isLive = !vr.text.contains("#EXT-X-ENDLIST");
+            } catch (Exception ignored) {}
+            for (JSONObject v : variants) v.put("isLive", isLive);
+            Collections.sort(variants, (a, b) -> {
+                int dh = Integer.compare(b.optInt("height", 0), a.optInt("height", 0));
+                return dh != 0 ? dh : Integer.compare(b.optInt("bitrateKbps", 0), a.optInt("bitrateKbps", 0));
+            });
+            JSONObject master = new JSONObject();
+            master.put("label", "Master Playlist (Otomatis)"); master.put("resolution", "Adaptif");
+            master.put("height", 0); master.put("fps", 0); master.put("bitrateKbps", 0);
+            master.put("type", "HLS Master"); master.put("url", baseUrl); master.put("audioUrl", "");
+            master.put("isLive", isLive); master.put("ipLocked", ipLocked); master.put("originalUrl", originalUrl);
+            variants.add(master);
+        } else {
+            JSONObject single = new JSONObject();
+            single.put("label", isLive ? "HLS Live Stream" : "HLS Video (VOD)"); single.put("resolution", "Asli");
+            single.put("height", 0); single.put("type", "HLS .m3u8"); single.put("url", baseUrl);
+            single.put("audioUrl", ""); single.put("isLive", isLive); single.put("ipLocked", ipLocked); single.put("originalUrl", originalUrl);
+            variants.add(single);
+        }
+        JSONArray arr = new JSONArray(); for (JSONObject v : variants) arr.put(v);
+        out.put("ok", true); out.put("title", platform + (isLive ? " (LIVE)" : " (VOD)")); out.put("isLive", isLive); out.put("streams", arr);
+        return out;
+    }
+
+    private JSONObject extractDashDirect(String mpdUrl, Map<String, String> extraHeaders) throws Exception {
+        JSONObject out = new JSONObject();
+        out.put("platform", "MPEG-DASH"); out.put("originalUrl", mpdUrl); out.put("ipLocked", false);
+        Map<String, String> h = new HashMap<>(); h.put("User-Agent", DESKTOP_UA);
+        if (extraHeaders != null) h.putAll(extraHeaders);
+        HttpResp r = doHttp("GET", mpdUrl, h, null);
+        if (r.code < 200 || r.code >= 300 || r.text == null) { out.put("ok", false); out.put("error", "Gagal memuat manifest DASH."); return out; }
+        boolean isLive = r.text.toLowerCase(Locale.ROOT).contains("type=\"dynamic\"");
+        JSONArray arr = new JSONArray();
+        JSONObject mainItem = new JSONObject();
+        mainItem.put("label", "MPEG-DASH Manifest (" + (isLive ? "LIVE" : "VOD") + ")"); mainItem.put("resolution", "Auto");
+        mainItem.put("height", 0); mainItem.put("type", "DASH .mpd"); mainItem.put("url", r.finalUrl != null ? r.finalUrl : mpdUrl);
+        mainItem.put("audioUrl", ""); mainItem.put("isLive", isLive); mainItem.put("ipLocked", false); mainItem.put("originalUrl", mpdUrl);
+        arr.put(mainItem);
+        out.put("ok", true); out.put("title", "MPEG-DASH " + (isLive ? "LIVE" : "VOD")); out.put("isLive", isLive); out.put("streams", arr);
+        return out;
+    }
+
+    private JSONObject extractGenericPage(String rawUrl) throws Exception {
+        JSONObject out = new JSONObject();
+        out.put("platform", "Web"); out.put("originalUrl", rawUrl); out.put("ipLocked", false);
+        Map<String, String> h = new HashMap<>(); h.put("User-Agent", DESKTOP_UA);
+        HttpResp r = doHttp("GET", rawUrl, h, null);
+        String body = r.text != null ? r.text : "";
+        if (body.trim().startsWith("#EXTM3U") || (r.contentType != null && r.contentType.contains("mpegurl"))) {
+            return extractHlsDirect(rawUrl, h, "HLS Proxy", rawUrl, false);
+        }
+        if (body.contains("<MPD") || (r.contentType != null && r.contentType.contains("dash+xml"))) {
+            return extractDashDirect(rawUrl, h);
+        }
+        if (r.contentType != null && (r.contentType.startsWith("video/") || r.contentType.startsWith("audio/") || r.contentType.startsWith("image/"))) {
+            JSONArray arr = new JSONArray();
+            JSONObject it = new JSONObject();
+            it.put("label", "Media Langsung (" + r.contentType + ")"); it.put("resolution", "Asli"); it.put("height", 0);
+            it.put("type", "Direct"); it.put("url", r.finalUrl != null ? r.finalUrl : rawUrl); it.put("audioUrl", "");
+            it.put("isLive", false); it.put("ipLocked", false); it.put("originalUrl", rawUrl);
+            arr.put(it);
+            out.put("ok", true); out.put("title", "Media Langsung"); out.put("isLive", false); out.put("streams", arr);
+            return out;
+        }
+        Matcher m = Pattern.compile("(https?:\\\\?/\\\\?/[^\"'\\s<>\\\\]+?\\.(?:m3u8|mpd|mp4|flv)(?:\\?[^\"'\\s<>\\\\]*)?)", Pattern.CASE_INSENSITIVE).matcher(body);
+        Set<String> found = new HashSet<>();
+        JSONArray arr = new JSONArray();
+        while (m.find() && arr.length() < 12) {
+            String u = m.group(1).replace("\\/", "/");
+            if (!found.add(u)) continue;
+            if (u.toLowerCase(Locale.ROOT).contains(".m3u8")) {
+                JSONObject hls = extractHlsDirect(u, h, "Web HLS", rawUrl, false);
+                if (hls.optBoolean("ok", false)) return hls;
+            }
+            JSONObject it = new JSONObject();
+            it.put("label", "Media Web Terdeteksi"); it.put("resolution", "Asli"); it.put("height", 0);
+            it.put("type", u.contains(".mpd") ? "DASH" : (u.contains(".flv") ? "FLV" : "MP4"));
+            it.put("url", u); it.put("audioUrl", ""); it.put("referer", rawUrl);
+            it.put("isLive", u.contains(".m3u8") || u.contains(".flv")); it.put("ipLocked", false); it.put("originalUrl", rawUrl);
+            arr.put(it);
+        }
+        if (arr.length() > 0) { out.put("ok", true); out.put("title", "Link Media Situs"); out.put("isLive", false); out.put("streams", arr); return out; }
+        out.put("ok", false); out.put("needsSniffer", true);
+        out.put("error", "Situs memuat video via JavaScript. Tekan Web Sniffer di bawah, putar video, lalu tekan Scan/Selesai.");
+        return out;
+    }
+
+    private String extractAttr(String line, String name) {
+        Matcher m = Pattern.compile(name + "=\"([^\"]+)\"").matcher(line);
+        return m.find() ? m.group(1) : null;
+    }
+
+    private String extractAttrRaw(String line, String name) {
+        Matcher m = Pattern.compile(name + "=([^,\\s]+)").matcher(line);
+        return m.find() ? m.group(1).replace("\"", "") : null;
+    }
+
+    private String extractJsonObjectAfter(String text, String marker) {
+        int idx = text.indexOf(marker); if (idx < 0) return null;
+        int brace = text.indexOf('{', idx); if (brace < 0) return null;
+        int depth = 0; boolean inStr = false, esc = false;
+        for (int i = brace; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (inStr) { if (esc) esc = false; else if (c == '\\') esc = true; else if (c == '"') inStr = false; }
+            else { if (c == '"') inStr = true; else if (c == '{') depth++; else if (c == '}' && --depth == 0) return text.substring(brace, i + 1); }
+        }
+        return null;
+    }
+
+    @JavascriptInterface
+    public String sealGitHubSecret(String secretValue, String base64PublicKey) {
+        try { return SealedBox.sealForGitHub(secretValue, base64PublicKey, secureRandom); }
+        catch (Exception e) { return "ERR:" + e.getMessage(); }
+    }
+
+    @JavascriptInterface
+    public String readAssetBase64(String assetPath) {
+        try (InputStream is = activity.getAssets().open(assetPath)) {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192]; int n;
+            while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
+            return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception e) { return "ERR:" + e.getMessage(); }
+    }
+
+    @JavascriptInterface
+    public String randomSecretHex(int numBytes) {
+        int len = Math.max(12, Math.min(32, numBytes));
+        byte[] b = new byte[len]; secureRandom.nextBytes(b);
+        StringBuilder sb = new StringBuilder(len * 2);
+        for (byte x : b) sb.append(String.format(Locale.US, "%02x", x & 0xFF));
+        return sb.toString();
+    }
+
+    @JavascriptInterface
+    public void openExternalUrl(final String url) {
+        activity.runOnUiThread(() -> {
+            try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
+        });
+    }
+
+    @JavascriptInterface
+    public void openSniffer(final String url) { activity.runOnUiThread(() -> activity.openSnifferOverlay(url)); }
+
+    @JavascriptInterface
+    public void clearSniffer() { activity.clearSniffedItems(); }
+
+    @JavascriptInterface
+    public String getSniffedLinks() { return activity.getSniffedItemsJson(); }
+
+    private String normalizeCloudUrl(String u) {
+        if (u == null) return "";
+        String s = u.trim();
+        if (s.contains("github.com/") && s.contains("/blob/")) {
+            return s.replace("https://github.com/", "https://raw.githubusercontent.com/").replace("/blob/", "/");
+        }
+        Matcher gd = Pattern.compile("drive\\.google\\.com/file/d/([A-Za-z0-9_-]+)").matcher(s);
+        if (gd.find()) {
+            return "https://drive.google.com/uc?export=download&id=" + gd.group(1);
+        }
+        if (s.contains("dropbox.com") && s.contains("dl=0")) return s.replace("dl=0", "dl=1");
+        return s;
+    }
+}
