@@ -163,6 +163,7 @@ public class MainActivity extends Activity {
         appWebView.setBackgroundColor(Color.parseColor("#090D16"));
         WebSettings ws = appWebView.getSettings();
         ws.setJavaScriptEnabled(true);
+        ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);

@@ -170,6 +170,92 @@ public class HasNativeBridge {
     }
 
     @JavascriptInterface
+    public void fetchActionJobLogAsync(final String cbId, final String runId, final String user, final String repo, final String pat, final boolean saveToDownload, final String runNum) {
+        executor.execute(() -> {
+            JSONObject res = new JSONObject();
+            HttpURLConnection c1 = null, c2 = null, c3 = null;
+            try {
+                c1 = (HttpURLConnection) new URL("https://api.github.com/repos/" + user + "/" + repo + "/actions/runs/" + runId + "/jobs").openConnection();
+                c1.setRequestMethod("GET");
+                c1.setConnectTimeout(15000); c1.setReadTimeout(20000);
+                c1.setRequestProperty("Accept", "application/vnd.github+json");
+                c1.setRequestProperty("Authorization", "Bearer " + pat);
+                c1.setRequestProperty("User-Agent", "HasStudio-App/5.1.3");
+                int code1 = c1.getResponseCode();
+                if (code1 < 200 || code1 >= 300) throw new Exception("Gagal baca daftar job (HTTP " + code1 + ")");
+                String jTxt = readStreamUtf8(c1.getInputStream(), 512 * 1024);
+                JSONArray jobs = new JSONObject(jTxt).optJSONArray("jobs");
+                if (jobs == null || jobs.length() == 0) throw new Exception("Belum ada job tercatat pada Action ini.");
+                JSONObject job = jobs.getJSONObject(jobs.length() - 1);
+                long jobId = job.getLong("id");
+                String jobName = job.optString("name", "job");
+
+                c2 = (HttpURLConnection) new URL("https://api.github.com/repos/" + user + "/" + repo + "/actions/jobs/" + jobId + "/logs").openConnection();
+                c2.setRequestMethod("GET");
+                c2.setInstanceFollowRedirects(false);
+                c2.setConnectTimeout(15000); c2.setReadTimeout(20000);
+                c2.setRequestProperty("Accept", "application/vnd.github+json");
+                c2.setRequestProperty("Authorization", "Bearer " + pat);
+                c2.setRequestProperty("User-Agent", "HasStudio-App/5.1.3");
+                int code2 = c2.getResponseCode();
+                String rawLog;
+                if (code2 == 301 || code2 == 302 || code2 == 303 || code2 == 307 || code2 == 308) {
+                    String loc = c2.getHeaderField("Location");
+                    if (loc == null || loc.isEmpty()) throw new Exception("URL log kosong");
+                    c3 = (HttpURLConnection) new URL(loc).openConnection();
+                    c3.setRequestMethod("GET");
+                    c3.setConnectTimeout(15000); c3.setReadTimeout(30000);
+                    int code3 = c3.getResponseCode();
+                    if (code3 < 200 || code3 >= 300) throw new Exception("Gagal unduh raw log (HTTP " + code3 + ")");
+                    rawLog = readStreamUtf8(c3.getInputStream(), 2 * 1024 * 1024);
+                } else if (code2 >= 200 && code2 < 300) {
+                    rawLog = readStreamUtf8(c2.getInputStream(), 2 * 1024 * 1024);
+                } else {
+                    throw new Exception("Raw log belum tersedia (HTTP " + code2 + " — log raw GitHub penuh muncul saat job selesai atau gunakan Live Monitor saat berjalan).");
+                }
+
+                String safeRun = (runNum != null && !runNum.isEmpty()) ? runNum : runId;
+                String fname = "job_log_" + safeRun + ".txt";
+                if (saveToDownload) {
+                    JSONObject saveRes = activity.saveTextToDownloadsSync(fname, rawLog);
+                    if (!saveRes.optBoolean("ok", false) && saveRes.optBoolean("needsPicker", false)) {
+                        activity.launchSaveDocumentFallback(cbId, saveRes.optString("filename", fname), rawLog);
+                        return;
+                    }
+                    res.put("savedPath", saveRes.optString("path", ""));
+                    if (!saveRes.optBoolean("ok", false)) throw new Exception(saveRes.optString("error", "Gagal menyimpan file"));
+                }
+                String preview = rawLog.length() > 65000 ? ("...[dipotong bagian awal, klik Simpan job_log.txt untuk file penuh]...\n" + rawLog.substring(rawLog.length() - 65000)) : rawLog;
+                res.put("ok", true);
+                res.put("jobName", jobName);
+                res.put("filename", fname);
+                res.put("sizeKB", Math.max(1, rawLog.length() / 1024));
+                res.put("logText", preview);
+            } catch (Exception e) {
+                try { res.put("ok", false); res.put("error", e.getMessage()); } catch (Exception ignored) {}
+            } finally {
+                if (c1 != null) c1.disconnect();
+                if (c2 != null) c2.disconnect();
+                if (c3 != null) c3.disconnect();
+            }
+            activity.deliverJsCallback(cbId, res.toString());
+        });
+    }
+
+    private String readStreamUtf8(InputStream is, int maxBytes) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n, tot = 0;
+        while ((n = is.read(buf)) != -1 && tot < maxBytes) {
+            int take = Math.min(n, maxBytes - tot);
+            baos.write(buf, 0, take);
+            tot += take;
+        }
+        is.close();
+        return baos.toString("UTF-8");
+    }
+
+    @JavascriptInterface
     public void downloadActionLogsZipToTxtAsync(final String cbId, final String zipUrl, final String pat, final String filename) {
         executor.execute(() -> {
             JSONObject res = new JSONObject();
@@ -502,6 +588,35 @@ public class HasNativeBridge {
                 }
 
                 // Layer 4: Direct MediaMetadataRetriever with complete headers
+                boolean isDashManifest = peekHead.contains("<MPD") || ctype.contains("dash+xml") || mediaTarget.toLowerCase(Locale.ROOT).contains(".mpd");
+                if (isDashManifest) {
+                    DashSegmentFetch dseg = fetchOneDashSegmentLocal(mediaTarget, headers);
+                    if (dseg != null) {
+                        if (dseg.file != null && dseg.file.exists()) {
+                            tempSeg = dseg.file;
+                            JSONObject localRes = runMmrLocal(tempSeg.getAbsolutePath(), dseg.isLive);
+                            if (localRes.optBoolean("ok", false)) {
+                                if (dseg.maxW > 0 && dseg.maxH > 0) {
+                                    localRes.put("width", dseg.maxW);
+                                    localRes.put("height", dseg.maxH);
+                                }
+                                activity.deliverJsCallback(cbId, localRes.toString());
+                                return;
+                            }
+                        }
+                        if (dseg.maxW > 0 && dseg.maxH > 0) {
+                            res.put("ok", true);
+                            res.put("width", dseg.maxW);
+                            res.put("height", dseg.maxH);
+                            res.put("isLiveHint", dseg.isLive);
+                            res.put("frame", "");
+                            res.put("note", dseg.hasDrm ? "DRM terdeteksi pada MPD (frame terkunci)" : "Dimensi dari manifest DASH");
+                            activity.deliverJsCallback(cbId, res.toString());
+                            return;
+                        }
+                    }
+                }
+
                 JSONObject directRes = runMmrRemote(mediaTarget, headers, isLiveHint);
                 if (!directRes.optBoolean("ok", false) && isHtml) {
                     JSONObject ogRes = probeGenericOgPreview(finalUrl, headers);
@@ -681,7 +796,7 @@ public class HasNativeBridge {
             } else if (low.contains("bilivideo")) {
                 headers.put("Referer", "https://www.bilibili.com/");
                 headers.put("Origin", "https://www.bilibili.com");
-            } else if (low.contains("vidio.com") || low.contains("vidio-com.akamaized.net")) {
+            } else if (low.contains("vidio.com") || low.contains("vidio-com")) {
                 headers.put("Referer", "https://www.vidio.com/");
                 headers.put("Origin", "https://www.vidio.com");
             }
@@ -733,7 +848,6 @@ public class HasNativeBridge {
                     if (u != null && !u.isEmpty()) initUri = new URL(new URL(baseUrl), u).toString();
                 } else if (!ln.isEmpty() && !ln.startsWith("#")) {
                     segUri = new URL(new URL(baseUrl), ln).toString();
-                    break;
                 }
             }
             if (segUri == null) return null;
@@ -755,6 +869,117 @@ public class HasNativeBridge {
             res.file = outFile;
             res.isLive = isLive;
             return res;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static class DashSegmentFetch {
+        File file;
+        boolean isLive;
+        int maxW;
+        int maxH;
+        boolean hasDrm;
+    }
+
+    private DashSegmentFetch fetchOneDashSegmentLocal(String mpdUrl, Map<String, String> headers) {
+        try {
+            HttpResp r = doHttp("GET", mpdUrl, headers, null);
+            if (r.code < 200 || r.code >= 300 || r.text == null || !r.text.contains("<MPD")) return null;
+            String xml = r.text;
+            String baseUrl = r.finalUrl != null ? r.finalUrl : mpdUrl;
+            String mpdQuery = "";
+            int qIdx = baseUrl.indexOf('?');
+            if (qIdx >= 0) mpdQuery = baseUrl.substring(qIdx);
+
+            DashSegmentFetch out = new DashSegmentFetch();
+            out.isLive = xml.toLowerCase(Locale.ROOT).contains("type=\"dynamic\"");
+            String lowXml = xml.toLowerCase(Locale.ROOT);
+            out.hasDrm = lowXml.contains("contentprotection") && (lowXml.contains("widevine") || lowXml.contains("edef8ba9") || lowXml.contains("cenc"));
+
+            String vidSection = xml;
+            Matcher asM = Pattern.compile("<AdaptationSet[^>]*?(?:mimeType=\"video/|contentType=\"video\")[^>]*?>[\\s\\S]*?</AdaptationSet>", Pattern.CASE_INSENSITIVE).matcher(xml);
+            if (asM.find()) vidSection = asM.group(0);
+
+            String baseTagUrl = baseUrl;
+            Matcher buM = Pattern.compile("<BaseURL>([^<]+)</BaseURL>").matcher(vidSection);
+            if (buM.find()) baseTagUrl = new URL(new URL(baseUrl), buM.group(1).trim().replace("&amp;", "&")).toString();
+
+            Matcher repM = Pattern.compile("<Representation([^>]+)>").matcher(vidSection);
+            String pickId = "";
+            int pickH = 99999;
+            String pickBw = "";
+            while (repM.find()) {
+                String attrs = repM.group(1);
+                String wS = extractAttr(attrs, "width");
+                String hS = extractAttr(attrs, "height");
+                String idS = extractAttr(attrs, "id");
+                String bwS = extractAttr(attrs, "bandwidth");
+                int rw = 0, rh = 0;
+                try { if (wS != null) rw = Integer.parseInt(wS); if (hS != null) rh = Integer.parseInt(hS); } catch (Exception ignored) {}
+                if (rw > out.maxW) out.maxW = rw;
+                if (rh > out.maxH) out.maxH = rh;
+                if (idS != null && rh > 0 && rh < pickH) {
+                    pickH = rh; pickId = idS; pickBw = bwS != null ? bwS : "";
+                }
+            }
+
+            Matcher stM = Pattern.compile("<SegmentTemplate([^>]+)>([\\s\\S]*?)</SegmentTemplate>|<SegmentTemplate([^/>]+)/>").matcher(vidSection);
+            if (!stM.find()) return out;
+            String stAttrs = stM.group(1) != null ? stM.group(1) : stM.group(3);
+            String stInner = stM.group(2) != null ? stM.group(2) : "";
+            String initTpl = extractAttr(stAttrs, "initialization");
+            String mediaTpl = extractAttr(stAttrs, "media");
+            String startNumStr = extractAttr(stAttrs, "startNumber");
+            long segNum = 1L;
+            try { if (startNumStr != null) segNum = Long.parseLong(startNumStr); } catch (Exception ignored) {}
+
+            long lastTime = 0L;
+            long countSegs = 0L;
+            Matcher sM = Pattern.compile("<S([^/>]+)/?>").matcher(stInner);
+            long curT = 0L;
+            while (sM.find()) {
+                String sa = sM.group(1);
+                String tS = extractAttr(sa, "t");
+                String dS = extractAttr(sa, "d");
+                String rS = extractAttr(sa, "r");
+                if (tS != null) try { curT = Long.parseLong(tS); } catch (Exception ignored) {}
+                long dVal = 0L, rVal = 0L;
+                if (dS != null) try { dVal = Long.parseLong(dS); } catch (Exception ignored) {}
+                if (rS != null) try { rVal = Long.parseLong(rS); } catch (Exception ignored) {}
+                if (rVal < 0) rVal = 0;
+                lastTime = curT + (dVal * rVal);
+                curT = lastTime + dVal;
+                countSegs += (rVal + 1);
+            }
+            if (countSegs > 0) segNum = segNum + countSegs - 1;
+
+            if (initTpl == null || mediaTpl == null) return out;
+            String initRel = initTpl.replace("&amp;", "&").replace("$RepresentationID$", pickId).replace("$Bandwidth$", pickBw);
+            String mediaRel = mediaTpl.replace("&amp;", "&").replace("$RepresentationID$", pickId).replace("$Bandwidth$", pickBw)
+                    .replace("$Number$", String.valueOf(segNum)).replace("$Time$", String.valueOf(lastTime));
+            mediaRel = mediaRel.replaceAll("\\$Number%0?(\\d+)d\\$", String.valueOf(segNum));
+
+            String initUrl = new URL(new URL(baseTagUrl), initRel).toString();
+            String mediaUrl = new URL(new URL(baseTagUrl), mediaRel).toString();
+
+            byte[] initBytes = downloadBytesLimited(initUrl, headers, 1024 * 1024);
+            if ((initBytes == null || initBytes.length == 0) && !mpdQuery.isEmpty() && !initUrl.contains("?")) {
+                initBytes = downloadBytesLimited(initUrl + mpdQuery, headers, 1024 * 1024);
+            }
+            byte[] segBytes = downloadBytesLimited(mediaUrl, headers, 3 * 1024 * 1024);
+            if ((segBytes == null || segBytes.length == 0) && !mpdQuery.isEmpty() && !mediaUrl.contains("?")) {
+                segBytes = downloadBytesLimited(mediaUrl + mpdQuery, headers, 3 * 1024 * 1024);
+            }
+            if (initBytes != null && initBytes.length > 0 && segBytes != null && segBytes.length > 0) {
+                File outFile = new File(activity.getCacheDir(), "probe_dash_" + System.currentTimeMillis() + ".mp4");
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(initBytes);
+                    fos.write(segBytes);
+                }
+                out.file = outFile;
+            }
+            return out;
         } catch (Exception e) {
             return null;
         }
@@ -1371,18 +1596,66 @@ public class HasNativeBridge {
     private JSONObject extractDashDirect(String mpdUrl, Map<String, String> extraHeaders) throws Exception {
         JSONObject out = new JSONObject();
         out.put("platform", "MPEG-DASH"); out.put("originalUrl", mpdUrl); out.put("ipLocked", false);
-        Map<String, String> h = new HashMap<>(); h.put("User-Agent", DESKTOP_UA);
+        Map<String, String> h = buildProbeHeaders(mpdUrl, null);
         if (extraHeaders != null) h.putAll(extraHeaders);
         HttpResp r = doHttp("GET", mpdUrl, h, null);
-        if (r.code < 200 || r.code >= 300 || r.text == null) { out.put("ok", false); out.put("error", "Gagal memuat manifest DASH."); return out; }
-        boolean isLive = r.text.toLowerCase(Locale.ROOT).contains("type=\"dynamic\"");
+        if (r.code < 200 || r.code >= 300 || r.text == null) {
+            out.put("ok", false);
+            out.put("error", "Gagal memuat manifest DASH (HTTP " + r.code + ").");
+            return out;
+        }
+        String xml = r.text;
+        String finalMpd = r.finalUrl != null ? r.finalUrl : mpdUrl;
+        boolean isLive = xml.toLowerCase(Locale.ROOT).contains("type=\"dynamic\"");
+        boolean hasDrm = xml.toLowerCase(Locale.ROOT).contains("contentprotection") && (xml.toLowerCase(Locale.ROOT).contains("widevine") || xml.toLowerCase(Locale.ROOT).contains("cenc"));
+
+        List<JSONObject> reps = new ArrayList<>();
+        Set<Integer> seenH = new HashSet<>();
+        Matcher rm = Pattern.compile("<Representation([^>]+)>").matcher(xml);
+        while (rm.find()) {
+            String attrs = rm.group(1);
+            String hS = extractAttr(attrs, "height");
+            String wS = extractAttr(attrs, "width");
+            String bwS = extractAttr(attrs, "bandwidth");
+            if (hS == null) continue;
+            int ht = 0, wd = 0, bwK = 0;
+            try { ht = Integer.parseInt(hS); } catch (Exception ignored) {}
+            try { if (wS != null) wd = Integer.parseInt(wS); } catch (Exception ignored) {}
+            try { if (bwS != null) bwK = Integer.parseInt(bwS) / 1000; } catch (Exception ignored) {}
+            if (ht > 0 && seenH.add(ht)) {
+                JSONObject it = new JSONObject();
+                it.put("label", ht + "p" + (bwK > 0 ? (" (" + bwK + "k)") : "") + " — DASH");
+                it.put("resolution", wd > 0 ? (wd + "x" + ht) : (ht + "p"));
+                it.put("height", ht);
+                it.put("fps", 0);
+                it.put("bitrateKbps", bwK);
+                it.put("type", "DASH .mpd");
+                it.put("url", finalMpd);
+                it.put("audioUrl", "");
+                it.put("isLive", isLive);
+                it.put("ipLocked", false);
+                it.put("originalUrl", mpdUrl);
+                if (h.containsKey("Referer")) it.put("referer", h.get("Referer"));
+                reps.add(it);
+            }
+        }
+        Collections.sort(reps, (a, b) -> Integer.compare(b.optInt("height", 0), a.optInt("height", 0)));
         JSONArray arr = new JSONArray();
+        for (JSONObject it : reps) arr.put(it);
         JSONObject mainItem = new JSONObject();
-        mainItem.put("label", "MPEG-DASH Manifest (" + (isLive ? "LIVE" : "VOD") + ")"); mainItem.put("resolution", "Auto");
-        mainItem.put("height", 0); mainItem.put("type", "DASH .mpd"); mainItem.put("url", r.finalUrl != null ? r.finalUrl : mpdUrl);
+        mainItem.put("label", "Auto / Tertinggi (DASH " + (isLive ? "LIVE" : "VOD") + ")");
+        mainItem.put("resolution", "Auto");
+        mainItem.put("height", 0); mainItem.put("fps", 0);
+        mainItem.put("type", "DASH .mpd"); mainItem.put("url", finalMpd);
         mainItem.put("audioUrl", ""); mainItem.put("isLive", isLive); mainItem.put("ipLocked", false); mainItem.put("originalUrl", mpdUrl);
+        if (h.containsKey("Referer")) mainItem.put("referer", h.get("Referer"));
         arr.put(mainItem);
-        out.put("ok", true); out.put("title", "MPEG-DASH " + (isLive ? "LIVE" : "VOD")); out.put("isLive", isLive); out.put("streams", arr);
+
+        out.put("ok", true);
+        out.put("title", "MPEG-DASH " + (isLive ? "LIVE" : "VOD") + (hasDrm ? " [DRM]" : ""));
+        out.put("isLive", isLive);
+        out.put("hasDrm", hasDrm);
+        out.put("streams", arr);
         return out;
     }
 

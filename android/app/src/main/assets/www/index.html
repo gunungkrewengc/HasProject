@@ -100,6 +100,10 @@ body.canvas-fs .stage{max-height:calc(100vh - 14px)!important;max-width:calc(100
 body.canvas-fs .fs-floating{display:flex;}
 .fs-bar{pointer-events:auto;display:flex;align-items:center;gap:5px;flex-wrap:wrap;background:rgba(9,13,22,.88);border:1px solid var(--border);border-radius:10px;padding:5px 7px;backdrop-filter:blur(6px);}
 .fs-bar.collapsed .fs-extra{display:none;}
+.quick-edit-box{margin-top:7px;background:var(--input-bg);border:1px solid var(--accent);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;}
+.quick-edit-box.collapsed .qe-body{display:none;}
+body.canvas-fs .quick-edit-box{display:none;position:fixed;top:48px;right:8px;bottom:8px;width:270px;max-width:44vw;z-index:97;margin:0;overflow-y:auto;background:rgba(9,13,22,.93);backdrop-filter:blur(8px);box-shadow:-4px 0 24px rgba(0,0,0,.6);}
+body.canvas-fs .quick-edit-box.fs-open{display:flex;}
 
 .layer-el{position:absolute;border:1.5px solid rgba(148,163,184,.45);border-radius:4px;overflow:visible;touch-action:none;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.35);}
 .layer-el.selected{border:2px solid var(--accent2);box-shadow:0 0 0 1px rgba(34,211,238,.35);}
@@ -291,7 +295,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
         <button type="button" class="btn-xs" onclick="promptSavePreset()">Simpan</button>
         <button type="button" class="btn-xs danger" onclick="confirmDeletePreset()">Hapus</button>
       </div>
-      <div class="hint" style="margin:0;">v5.1 • Video Utama kini opsional (bisa Live Gambar/GIF/Teks/Solid/Coretan/Warna saja).</div>
+      <div class="hint" style="margin:0;">v5.1.3 • Video Utama kini opsional (bisa Live Gambar/GIF/Teks/Solid/Coretan/Warna saja).</div>
     </div>
   </div>
 
@@ -307,6 +311,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
         <button type="button" class="btn-xs fs-extra" onclick="posQuick('center')">Tengah</button>
         <button type="button" class="btn-xs fs-extra" onclick="fitSelected('lock')">Fit</button>
         <button type="button" class="btn-xs fs-extra" onclick="rotateSelected(90)">↻ 90°</button>
+        <button type="button" class="btn-xs fs-extra green" onclick="toggleFsQuickEdit()">⚙️ Edit</button>
         <button type="button" class="btn-xs fs-extra accent" onclick="toggleDrawMode()">✏️ Coret</button>
         <button type="button" class="btn-xs fs-extra" onclick="zMoveSelected(1)">▲</button>
         <button type="button" class="btn-xs fs-extra" onclick="zMoveSelected(-1)">▼</button>
@@ -425,6 +430,8 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
         <button class="btn-xs danger" id="btnDelLayer" style="flex:1" onclick="deleteSelectedLayer()">Hapus Layer</button>
       </div>
     </div>
+
+    <div id="quickEditBox" class="quick-edit-box"></div>
 
     <div class="add-grid fs-hide">
       <button class="add-btn" onclick="addVideo()"><span class="ic">🎬</span>+ Video</button>
@@ -684,7 +691,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
     <div id="cmdOverlayHint" class="hint" style="display:none;color:var(--amber);">Untuk aset Galeri HP, Solid, Blur, Coretan &amp; Teks Live, gunakan tombol GO LIVE atau tab Full HasStudio (VPS).</div>
   </div>
 
-  <button id="btnGoLive" class="btn-primary" onclick="startLive()">▶ GO LIVE (ACTION BARU)</button>
+  <button id="btnGoLive" class="btn-primary" onclick="confirmStartLive()">▶ GO LIVE (ACTION BARU)</button>
 </div>
 
 <!-- ==================== SLIDE 2: EKSTRAKTOR ==================== -->
@@ -1034,6 +1041,22 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
   </div>
 </div>
 
+<div id="rawLogModal" class="modal-backdrop" onclick="if(event.target===this)closeRawLogModal()">
+  <div class="modal-card" style="max-width:520px;max-height:88vh;display:flex;flex-direction:column;">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+      <div id="rawLogTitle" class="modal-title" style="margin:0;">📄 Raw Log GitHub Action</div>
+      <button type="button" class="btn-xs" onclick="closeRawLogModal()">✕</button>
+    </div>
+    <div class="row" style="gap:5px;margin-bottom:6px;">
+      <input id="rawLogFilter" class="grow" placeholder="Cari kata (misal: error, 403, speed)..." oninput="filterRawLogView()">
+      <button type="button" class="btn-xs accent" onclick="copyStrToClipboard(__rawLogFull)">📋 Salin</button>
+      <button type="button" class="btn-xs green" onclick="saveCurrentRawLogTxt()">💾 job_log.txt</button>
+    </div>
+    <pre id="rawLogPre" class="log-box" style="flex:1;max-height:58vh;font-size:10px;">Memuat raw log...</pre>
+    <div id="rawLogHint" class="hint" style="margin-top:5px;">Hanya memakai 2 request API dari jatah 5.000/jam (sangat irit).</div>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <nav class="nav">
@@ -1047,7 +1070,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
 // ============================================================================
 // HASSTUDIO v5.1 — NATIVE BRIDGE, RATE-LIMIT GUARD & STATE
 // ============================================================================
-const APP_ENGINE_VERSION = '5.1.2';
+const APP_ENGINE_VERSION = '5.1.3';
 const MAX_TOTAL_LOCAL_ASSETS_BYTES = 6 * 1024 * 1024; // 6 MB safe Gist guard
 const __cbs = {};
 let __cbSeq = 1;
@@ -1612,6 +1635,7 @@ function updateInspector(){
   const am = o.aspectMode || 'lock';
   document.getElementById('btnAspectMode').textContent = am === 'free' ? 'Rasio: Bebas' : (am === 'crop' ? 'Rasio: Crop' : 'Rasio: Kunci');
   document.getElementById('btnDelLayer').disabled = !!o.primary;
+  if(typeof renderQuickEditPanel === 'function') renderQuickEditPanel(false);
 }
 
 function setBgMode(m){
@@ -2802,13 +2826,14 @@ const AUD_YT_PRESETS = [
 
 function isYouTubeUrl(u){ const l=String(u||'').toLowerCase(); return l.includes('youtube.com/')||l.includes('youtu.be/'); }
 function isHlsUrlJs(u){ const l=String(u||'').toLowerCase(); return l.includes('.m3u8')||l.includes('hls_playlist'); }
+function isDashUrlJs(u){ const l=String(u||'').toLowerCase(); return l.includes('.mpd'); }
 function getVidHeaderBadge(v){
   if(v.headerMode==='none') return { text:'Header: Polos (Off)', color:'var(--muted)' };
   if(v.headers && (v.headers.referer||v.headers.origin||v.headers.cookie)) return { text:'Header: Manual/Sniffer', color:'var(--accent2)' };
   const l = String(v.url||'').toLowerCase();
   if(l.includes('pstatic.net')||l.includes('chzzk')) return { text:'Header: Auto CHZZK', color:'var(--green)' };
   if(l.includes('bilivideo')) return { text:'Header: Auto Bilibili', color:'var(--green)' };
-  if(l.includes('vidio.com')) return { text:'Header: Auto Vidio', color:'var(--green)' };
+  if(l.includes('vidio.com')||l.includes('vidio-com')) return { text:'Header: Auto Vidio', color:'var(--green)' };
   return { text:'Header: Auto Aman', color:'var(--muted)' };
 }
 function refreshVidHeaderBadge(id){ const v=state.videos.find(x=>x.id===id); const el=document.getElementById('vhdr_badge_'+id); if(v&&el){ const b=getVidHeaderBadge(v); el.textContent=b.text; el.style.color=b.color; } }
@@ -2852,7 +2877,7 @@ function onVidUrlInput(id, val){
   refreshVidHeaderBadge(id); scheduleCanvasSync(); recalcTelemetry();
   if(isYouTubeUrl(t) && !document.getElementById('qbox_'+id)) renderVideos();
   clearTimeout(__qualTimers[id]);
-  if(/^https?:\/\//i.test(t) && (isYouTubeUrl(t)||isHlsUrlJs(t)||/kick\.com|tiktok\.com|twitch\.tv/i.test(t))){
+  if(/^https?:\/\//i.test(t) && (isYouTubeUrl(t)||isHlsUrlJs(t)||isDashUrlJs(t)||/kick\.com|tiktok\.com|twitch\.tv/i.test(t))){
     __qualTimers[id]=setTimeout(()=>autoFetchVidQualities(id,false),600);
   }
 }
@@ -2879,7 +2904,7 @@ async function autoFetchVidQualities(id, manual){
     } else {
       v.masterUrl=target;
       opts.push({key:'master',label:'Master Otomatis',height:0,fps:0,directUrl:target,audioUrl:''});
-      res.streams.forEach((st,i)=>{ if(st.url&&st.url!==target) opts.push({key:'st_'+i,label:`${st.label||st.resolution||('Varian '+(i+1))}`,height:Number(st.height||0),fps:Number(st.fps||0),directUrl:st.url,audioUrl:st.audioUrl||''}); });
+      res.streams.forEach((st,i)=>{ if(st.url&&(st.url!==target||Number(st.height||0)>0)) opts.push({key:'st_'+i,label:`${st.label||st.resolution||('Varian '+(i+1))}`,height:Number(st.height||0),fps:Number(st.fps||0),directUrl:st.url,audioUrl:st.audioUrl||''}); });
       v.qualityOptions=opts.length>1?opts:[]; v.qualityStatus=opts.length>1?`${opts.length-1} varian`:'';
     }
     renderVideos(); updateCommandPreview();
@@ -3569,24 +3594,261 @@ let __actionRunsCache = [];
 async function loadActionHistory(){
   if(!state.account.user||!state.account.repo||!state.account.pat){ toast('Login akun GitHub dulu'); return; }
   const box=document.getElementById('actionHistoryList');
-  box.textContent='Memuat riwayat Action dari GitHub...';
+  box.textContent='Memuat daftar Action dari GitHub...';
   const r=await nativeHttp('GET',`https://api.github.com/repos/${state.account.user}/${state.account.repo}/actions/runs?per_page=30`,ghHeaders());
   if(!r.ok){ box.textContent=`Gagal memuat riwayat (HTTP ${r.status})`; return; }
-  __actionRunsCache = (JSON.parse(r.text).workflow_runs||[]).filter(x => x.status === 'completed');
-  if(!__actionRunsCache.length){
+  const allRuns = JSON.parse(r.text).workflow_runs || [];
+  __actionRunsCache = allRuns.filter(x => x.status === 'completed');
+  if(!allRuns.length){
     document.getElementById('actionHistoryActions').style.display='none';
-    box.textContent='Tidak ada riwayat Action selesai di repo ini.';
+    box.textContent='Belum ada riwayat Action di repo ini.';
     return;
   }
-  document.getElementById('actionHistoryActions').style.display='flex';
-  box.innerHTML = __actionRunsCache.map(wr => `
-    <label class="run-item">
-      <input type="checkbox" class="run-chk" value="${wr.id}">
-      <div class="grow" style="min-width:0;">
+  document.getElementById('actionHistoryActions').style.display = __actionRunsCache.length ? 'flex' : 'none';
+  box.innerHTML = allRuns.map(wr => {
+    const done = wr.status === 'completed';
+    const stLbl = done ? (wr.conclusion || 'completed') : wr.status;
+    return `<div class="run-item" style="flex-wrap:wrap;">
+      <input type="checkbox" class="run-chk" value="${wr.id}" ${done?'':'disabled'}>
+      <div class="grow" style="min-width:130px;">
         <div style="font-weight:700;color:var(--text);">#${wr.run_number} • ${escapeHtml(wr.name||'Workflow')}</div>
-        <div class="hint" style="margin:0;">${escapeHtml(wr.conclusion||'-')} • ${escapeHtml((wr.created_at||'').slice(0,16).replace('T',' '))}</div>
+        <div class="hint" style="margin:0;">${escapeHtml(stLbl)} • ${escapeHtml((wr.created_at||'').slice(0,16).replace('T',' '))}</div>
       </div>
-    </label>`).join('');
+      <div class="row" style="gap:4px;">
+        <button type="button" class="btn-xs accent" onclick="openActionRawLog('${wr.id}','${wr.run_number}',false)">📄 Lihat Log</button>
+        <button type="button" class="btn-xs green" onclick="openActionRawLog('${wr.id}','${wr.run_number}',true)">💾 job_log.txt</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+let __rawLogFull = '';
+let __rawLogFilename = 'job_log.txt';
+function nativeFetchJobLog(runId, user, repo, pat, saveToDownload, runNum){
+  if(hasNative() && typeof window.HasNative.fetchActionJobLogAsync === 'function'){
+    return new Promise(resolve => {
+      const id = 'cb_' + (__cbSeq++);
+      __cbs[id] = resolve;
+      window.HasNative.fetchActionJobLogAsync(id, String(runId), user, repo, pat, !!saveToDownload, String(runNum||''));
+    });
+  }
+  return Promise.resolve({ok:false, error:'Fitur baca/unduh raw job_log.txt berjalan di APK Android.'});
+}
+async function openActionRawLog(runId, runNum, saveDirect){
+  if(!state.account.user||!state.account.repo||!state.account.pat){ toast('Login akun GitHub dulu'); return; }
+  if(!saveDirect){
+    document.getElementById('rawLogTitle').textContent = `📄 Raw Log Run #${runNum}`;
+    document.getElementById('rawLogPre').textContent = '⏳ Mengambil raw log job dari GitHub (2 request API)...';
+    document.getElementById('rawLogFilter').value = '';
+    document.getElementById('rawLogModal').classList.add('open');
+  } else {
+    toast(`Mengunduh job_log_${runNum}.txt...`);
+  }
+  const res = await nativeFetchJobLog(runId, state.account.user, state.account.repo, state.account.pat, saveDirect, runNum);
+  if(!res || !res.ok){
+    const msg = (res && res.error) || 'Gagal mengambil raw log';
+    if(!saveDirect) document.getElementById('rawLogPre').textContent = '❌ ' + msg;
+    toast('❌ ' + msg);
+    return;
+  }
+  __rawLogFull = res.logText || '';
+  __rawLogFilename = res.filename || `job_log_${runNum}.txt`;
+  if(saveDirect){
+    toast(`✅ Disimpan (${res.sizeKB||1} KB): ${res.savedPath||__rawLogFilename}`);
+  } else {
+    const pre = document.getElementById('rawLogPre');
+    pre.textContent = __rawLogFull || '(Log kosong)';
+    pre.scrollTop = pre.scrollHeight;
+    document.getElementById('rawLogHint').textContent = `Job: ${res.jobName||'stream'} • ~${res.sizeKB||1} KB • Hanya 2 request API (sangat irit).`;
+  }
+}
+function filterRawLogView(){
+  const q = (document.getElementById('rawLogFilter').value || '').trim().toLowerCase();
+  const pre = document.getElementById('rawLogPre');
+  if(!q){ pre.textContent = __rawLogFull; return; }
+  const matched = __rawLogFull.split(/\r?\n/).filter(l => l.toLowerCase().includes(q));
+  pre.textContent = matched.length ? matched.join('\n') : `(Tidak ada baris mengandung "${q}")`;
+}
+async function saveCurrentRawLogTxt(){
+  if(!__rawLogFull){ toast('Log kosong'); return; }
+  const r = await nativeSaveLogTxt(__rawLogFilename, __rawLogFull);
+  toast(r && r.ok ? `✅ Disimpan ke ${r.path}` : (r && r.error ? r.error : 'Gagal simpan'));
+}
+function closeRawLogModal(){ document.getElementById('rawLogModal').classList.remove('open'); }
+
+let __qeKey = '';
+let __qeCollapsed = false;
+function toggleQuickEditCollapse(){
+  __qeCollapsed = !__qeCollapsed;
+  const box = document.getElementById('quickEditBox');
+  if(box) box.classList.toggle('collapsed', __qeCollapsed);
+}
+function toggleFsQuickEdit(forceOpen){
+  const box = document.getElementById('quickEditBox');
+  if(!box) return;
+  const open = typeof forceOpen === 'boolean' ? forceOpen : !box.classList.contains('fs-open');
+  box.classList.toggle('fs-open', open);
+  if(open){ __qeCollapsed = false; box.classList.remove('collapsed'); renderQuickEditPanel(true); }
+}
+function renderQuickEditPanel(force){
+  const box = document.getElementById('quickEditBox');
+  if(!box) return;
+  const layers = getAllVisualLayers();
+  const found = findLayer(state.selectedId) || layers[0];
+  if(!found){ box.innerHTML = ''; __qeKey = ''; return; }
+  const o = found.obj;
+  const key = `${found.kind}:${o.id}:${o.sourceType||''}:${o.shape||''}:${o.style||''}:${o.bold?1:0}${o.italic?1:0}${o.underline?1:0}:${o.align||''}:${o.anim||''}:${o.box?1:0}:${o.isAnimated?1:0}:${o.liveUpdate?1:0}:${o.visual&&o.visual.enabled?1:0}`;
+  if(!force && key === __qeKey) return;
+  __qeKey = key;
+  box.classList.toggle('collapsed', __qeCollapsed);
+
+  let bodyHtml = '';
+  if(found.kind === 'text'){
+    const al = o.align || 'center';
+    const anim = o.anim || (o.running ? 'scroll_left' : 'none');
+    bodyHtml = `
+      <div class="seg" style="width:100%;margin-bottom:5px;">
+        <button style="flex:1" class="${o.sourceType==='static'?'active':''}" onclick="setTxt('${o.id}','sourceType','static',true);renderQuickEditPanel(true)">Statis</button>
+        <button style="flex:1" class="${o.sourceType==='live'?'active':''}" onclick="setTxt('${o.id}','sourceType','live',true);renderQuickEditPanel(true)">Live</button>
+        <button style="flex:1" class="${o.sourceType==='cloud'?'active':''}" onclick="setTxt('${o.id}','sourceType','cloud',true);renderQuickEditPanel(true)">Cloud</button>
+      </div>
+      ${o.sourceType==='cloud'
+        ? `<input placeholder="Link .txt Cloud..." value="${escapeHtml(o.url||'')}" oninput="setTxt('${o.id}','url',this.value)">`
+        : `<input placeholder="Ketik teks di sini..." value="${escapeHtml(o.content||'')}" oninput="setTxt('${o.id}','content',this.value)">`}
+      <div class="row" style="margin-top:5px;gap:4px;">
+        <div class="seg" style="flex:1.3;">
+          <button style="flex:1" class="${al==='left'?'active':''}" onclick="setTxt('${o.id}','align','left',true);renderQuickEditPanel(true)">Kiri</button>
+          <button style="flex:1" class="${al==='center'?'active':''}" onclick="setTxt('${o.id}','align','center',true);renderQuickEditPanel(true)">Tgh</button>
+          <button style="flex:1" class="${al==='right'?'active':''}" onclick="setTxt('${o.id}','align','right',true);renderQuickEditPanel(true)">Knn</button>
+        </div>
+        <div class="seg" style="flex:1;">
+          <button style="flex:1;font-weight:900;" class="${o.bold?'active':''}" onclick="setTxt('${o.id}','bold',${!o.bold},true);renderQuickEditPanel(true)">B</button>
+          <button style="flex:1;font-style:italic;" class="${o.italic?'active':''}" onclick="setTxt('${o.id}','italic',${!o.italic},true);renderQuickEditPanel(true)">I</button>
+          <button style="flex:1;text-decoration:underline;" class="${o.underline?'active':''}" onclick="setTxt('${o.id}','underline',${!o.underline},true);renderQuickEditPanel(true)">U</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:5px;gap:5px;">
+        <input type="number" min="12" max="120" value="${o.fontSize||28}" style="width:66px;padding:6px;" title="Ukuran Font" oninput="setTxt('${o.id}','fontSize',Number(this.value))">
+        <input type="color" value="${o.color||'#ffffff'}" style="width:40px;height:30px;padding:1px;" oninput="setTxt('${o.id}','color',this.value)">
+        <select class="grow" style="padding:6px;" onchange="setTxt('${o.id}','anim',this.value,true);renderQuickEditPanel(true)">
+          <option value="none" ${anim==='none'?'selected':''}>Diam</option>
+          <option value="scroll_left" ${anim==='scroll_left'?'selected':''}>Jalan ←</option>
+          <option value="scroll_right" ${anim==='scroll_right'?'selected':''}>Jalan →</option>
+          <option value="scroll_up" ${anim==='scroll_up'?'selected':''}>Jalan ↑</option>
+          <option value="blink" ${anim==='blink'?'selected':''}>Kedip</option>
+          <option value="pulse" ${anim==='pulse'?'selected':''}>Fade</option>
+          <option value="float" ${anim==='float'?'selected':''}>Melayang</option>
+          <option value="interval" ${anim==='interval'?'selected':''}>Berkala</option>
+        </select>
+        <button type="button" class="btn-xs ${o.box?'accent':''}" onclick="setTxt('${o.id}','box',${!o.box},true);renderQuickEditPanel(true)">Kotak</button>
+      </div>`;
+  } else if(found.kind === 'image'){
+    bodyHtml = `
+      <div class="row" style="gap:4px;">
+        <input class="grow" placeholder="URL Gambar / GIF..." value="${escapeHtml(o.url||'')}" oninput="setImg('${o.id}','url',this.value)">
+        <button type="button" class="btn-xs accent" onclick="pickImageFromGallery('${o.id}').then(()=>renderQuickEditPanel(true))">📂 Galeri</button>
+      </div>
+      <div class="row" style="margin-top:5px;gap:6px;">
+        <div class="grow"><div class="slider-top"><span>Opasitas</span><span>${o.opacity??100}%</span></div>
+        <input type="range" min="10" max="100" value="${o.opacity??100}" oninput="setImg('${o.id}','opacity',Number(this.value))"></div>
+        <select style="width:105px;padding:5px;" onchange="setImg('${o.id}','anim',this.value,true);renderQuickEditPanel(true)">
+          <option value="none" ${(o.anim||'none')==='none'?'selected':''}>Diam</option>
+          <option value="float" ${o.anim==='float'?'selected':''}>Melayang</option>
+          <option value="blink" ${o.anim==='blink'?'selected':''}>Kedip</option>
+          <option value="interval" ${o.anim==='interval'?'selected':''}>Berkala</option>
+        </select>
+      </div>
+      ${o.isAnimated ? `<div class="row" style="margin-top:5px;gap:5px;"><span class="hint" style="margin:0;">Kecepatan GIF:</span><select class="grow" style="padding:5px;" onchange="setImg('${o.id}','gifSpeed',Number(this.value))"><option value="0.5" ${o.gifSpeed===0.5?'selected':''}>0.5x</option><option value="1" ${(o.gifSpeed||1)===1?'selected':''}>1.0x</option><option value="1.5" ${o.gifSpeed===1.5?'selected':''}>1.5x</option><option value="2" ${o.gifSpeed===2?'selected':''}>2.0x</option></select></div>` : ''}`;
+  } else if(found.kind === 'solid'){
+    bodyHtml = `
+      <div class="row" style="gap:5px;">
+        <select class="grow" style="padding:6px;" onchange="setSolid('${o.id}','shape',this.value,true);renderQuickEditPanel(true)">
+          <option value="rect" ${o.shape==='rect'?'selected':''}>Kotak</option>
+          <option value="rounded" ${o.shape==='rounded'?'selected':''}>Melengkung</option>
+          <option value="circle" ${o.shape==='circle'?'selected':''}>Lingkaran</option>
+          <option value="pill" ${o.shape==='pill'?'selected':''}>Kapsul</option>
+          <option value="triangle" ${o.shape==='triangle'?'selected':''}>Segitiga</option>
+          <option value="outline" ${o.shape==='outline'?'selected':''}>Bingkai</option>
+        </select>
+        <input type="color" value="${o.color||'#06b6d4'}" style="width:40px;height:30px;padding:1px;" oninput="setSolid('${o.id}','color',this.value)">
+        <input type="number" min="0" max="20" value="${o.borderWidth||0}" style="width:52px;padding:5px;" title="Tebal Tepi" oninput="setSolid('${o.id}','borderWidth',Number(this.value))">
+      </div>
+      <div class="slider-row"><div class="slider-top"><span>Opasitas Solid</span><span>${o.opacity??85}%</span></div>
+      <input type="range" min="10" max="100" value="${o.opacity??85}" oninput="setSolid('${o.id}','opacity',Number(this.value))"></div>`;
+  } else if(found.kind === 'blur'){
+    bodyHtml = `
+      <div class="grid2">
+        <select style="padding:6px;" onchange="setBlur('${o.id}','style',this.value,true);renderQuickEditPanel(true)">
+          <option value="mosaic" ${o.style==='mosaic'?'selected':''}>Mozaik</option>
+          <option value="box" ${o.style==='box'?'selected':''}>Box Blur</option>
+          <option value="gaussian" ${o.style==='gaussian'?'selected':''}>Gaussian</option>
+          <option value="average" ${o.style==='average'?'selected':''}>Average</option>
+          <option value="frosted" ${o.style==='frosted'?'selected':''}>Frosted</option>
+        </select>
+        <select style="padding:6px;" onchange="setBlur('${o.id}','shape',this.value,true);renderQuickEditPanel(true)">
+          <option value="rect" ${o.shape==='rect'?'selected':''}>Kotak</option>
+          <option value="rounded" ${o.shape==='rounded'?'selected':''}>Melengkung</option>
+          <option value="circle" ${o.shape==='circle'?'selected':''}>Lingkaran</option>
+        </select>
+      </div>
+      <div class="slider-row"><div class="slider-top"><span>Kekuatan Blur</span><span>${o.strength||16}</span></div>
+      <input type="range" min="4" max="36" value="${o.strength||16}" oninput="setBlur('${o.id}','strength',Number(this.value),true)"></div>`;
+  } else if(found.kind === 'drawing'){
+    bodyHtml = `
+      <div class="row" style="gap:6px;">
+        <button type="button" class="btn-xs accent grow" onclick="openOrAddDrawing('${o.id}')">✏️ Coret / Edit Gambar</button>
+        <button type="button" class="btn-xs danger" onclick="removeItem('drawing','${o.id}')">Hapus</button>
+      </div>
+      <div class="slider-row"><div class="slider-top"><span>Opasitas Coretan</span><span>${o.opacity??100}%</span></div>
+      <input type="range" min="10" max="100" value="${o.opacity??100}" oninput="setDrawing('${o.id}','opacity',Number(this.value))"></div>`;
+  } else if(found.kind === 'video'){
+    bodyHtml = `
+      <div class="row" style="gap:4px;">
+        <input class="grow" placeholder="Link Video / M3U8 / MPD..." value="${escapeHtml(o.url||'')}" oninput="onVidUrlInput('${o.id}',this.value)">
+        <button type="button" class="btn-xs accent" onclick="probeVideo('${o.id}')">1 Frame</button>
+      </div>
+      <div class="row" style="margin-top:5px;gap:5px;justify-content:space-between;">
+        <div class="seg" style="flex:1;">
+          <button style="flex:1" class="${o.mode==='auto'?'active':''}" onclick="setVidMode('${o.id}','auto');renderQuickEditPanel(true)">Auto</button>
+          <button style="flex:1" class="${o.mode==='live'?'active':''}" onclick="setVidMode('${o.id}','live');renderQuickEditPanel(true)">Live</button>
+          <button style="flex:1" class="${o.mode==='vod'?'active':''}" onclick="setVidMode('${o.id}','vod');renderQuickEditPanel(true)">VOD</button>
+        </div>
+        <button type="button" class="btn-xs ${o.audio.mute?'danger':''}" onclick="setVidAudio('${o.id}','mute',${!o.audio.mute});renderQuickEditPanel(true)">${o.audio.mute?'🔇 Mute':'🔊 '+o.audio.volume+'%'}</button>
+        <button type="button" class="btn-xs ${o.visual.enabled?'accent':''}" onclick="toggleVidVisual('${o.id}');renderQuickEditPanel(true)">Warna</button>
+      </div>`;
+  }
+
+  box.innerHTML = `
+    <div class="row" style="justify-content:space-between;cursor:pointer;" onclick="toggleQuickEditCollapse()">
+      <strong style="font-size:11.5px;color:var(--accent2);">⚙️ Edit Cepat: ${escapeHtml(o.name)}</strong>
+      <div class="row" style="gap:4px;">
+        <span style="font-size:10.5px;color:var(--muted);">${__qeCollapsed?'▸ Buka':'▾ Tutup'}</span>
+        ${isFullscreen?`<button type="button" class="btn-xs danger" onclick="event.stopPropagation();toggleFsQuickEdit(false)">✕</button>`:''}
+      </div>
+    </div>
+    <div class="qe-body">${bodyHtml}</div>`;
+}
+
+function confirmStartLive(){
+  if(!state.account.user||!state.account.repo||!state.account.pat||!state.account.secret){
+    toast('Login akun GitHub dulu di tab Akun'); switchTab('account'); return;
+  }
+  if(!validateStudioBeforeLive()) return;
+  const customName = (document.getElementById('sessionNameInput').value || '').trim();
+  const sesName = customName || `Live #${state.sessions.length + 1}`;
+  const activeV = state.videos.filter(v => v.url.trim()).length;
+  const activeT = state.targets.filter(t => t.url.trim()).length;
+  const elems = [];
+  if(activeV) elems.push(`${activeV} Video`);
+  if(state.images.length) elems.push(`${state.images.length} Gambar/GIF`);
+  if(state.texts.length) elems.push(`${state.texts.length} Teks`);
+  if(state.solids.length) elems.push(`${state.solids.length} Solid`);
+  if(state.blurs.length) elems.push(`${state.blurs.length} Blur`);
+  if(state.drawings.length) elems.push(`${state.drawings.length} Coretan`);
+  if(state.audios.length) elems.push(`${state.audios.length} Audio BG`);
+  if(!elems.length) elems.push(`Latar Warna ${state.canvas.bgColor}`);
+  const msg = `Mulai siaran baru "${sesName}" sekarang?\n• Elemen: ${elems.join(', ')}\n• Rasio: ${state.canvas.ratio === 'source' ? 'Asli' : state.canvas.ratio} | Mode: ${state.quality.universalMultistream ? 'Universal Multistream' : (document.getElementById('telMode').textContent || 'AUTO')}\n• Tujuan RTMP: ${activeT} server`;
+  openConfirmModal('🚀 Konfirmasi Mulai GO LIVE', msg, 'Ya, Mulai GO LIVE', () => startLive());
 }
 function toggleSelectAllRuns(){
   const chks = Array.from(document.querySelectorAll('.run-chk'));

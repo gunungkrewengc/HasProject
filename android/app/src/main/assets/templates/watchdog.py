@@ -566,7 +566,7 @@ def auto_fill_headers(url, headers_dict, header_mode="auto"):
         elif "bilivideo.com" in low or "bilivideo.cn" in low:
             hdr["referer"] = "https://www.bilibili.com/"
             hdr.setdefault("origin", "https://www.bilibili.com")
-        elif "vidio.com" in low or "vidio-com.akamaized.net" in low:
+        elif "vidio.com" in low or "vidio-com" in low:
             hdr["referer"] = "https://www.vidio.com/"
             hdr.setdefault("origin", "https://www.vidio.com")
     if hdr.get("referer") and not hdr.get("origin"):
@@ -899,6 +899,7 @@ def resolve_media_url(url, mode="auto", headers_dict=None, is_audio_only=False, 
         "source_page_url": orig_page_url,
         "yt_meta": yt_meta,
         "force_hls": force_hls or is_hls_url(url),
+        "force_dash": bool(magic.get("is_dash")) or (".mpd" in url.lower()),
         "http_status": magic.get("http_status", 0),
     }
 
@@ -1608,7 +1609,7 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
                     if pfb and pfb["has_video"]:
                         rv["headers"] = fb
                         pv = pfb
-            if (not pv or not pv["has_video"]) and (rv.get("yt_meta") or rv.get("ytdlp_pipe_cmd") or rv.get("force_hls")):
+            if (not pv or not pv["has_video"]) and (rv.get("yt_meta") or rv.get("ytdlp_pipe_cmd") or rv.get("force_hls") or rv.get("force_dash")):
                 pv = rv.get("yt_meta") or {"has_video": True, "has_audio": True, "vcodec": "h264", "acodec": "aac", "width": 1280, "height": 720, "fps": 30.0, "bitrate": 0, "duration": 0.0}
         if pv and pv["has_video"]:
             resolved_videos.append((v, rv, pv))
@@ -1790,7 +1791,7 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
         and not disable_streamlink
         and bool(shutil.which("streamlink"))
         and primary_res["is_live"]
-        and (primary_res.get("force_hls") or ("twitch.tv/" in primary_res["url"].lower() and "/videos/" not in primary_res["url"].lower()))
+        and (primary_res.get("force_hls") or primary_res.get("force_dash") or ("twitch.tv/" in primary_res["url"].lower() and "/videos/" not in primary_res["url"].lower()))
         and 0 not in video_sep_audios
     )
 
@@ -1810,8 +1811,15 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
             for hk, hname in [("referer", "Referer"), ("origin", "Origin"), ("userAgent", "User-Agent"), ("cookie", "Cookie")]:
                 if h0.get(hk):
                     sl += ["--http-header", f"{hname}={h0[hk]}"]
-            sl_url = f"hls://{rv['url']}" if (rv.get("force_hls") and not rv["url"].lower().startswith("hls://")) else rv["url"]
-            sl += [sl_url, "best"]
+            if rv.get("force_dash") and not rv.get("force_hls") and not rv["url"].lower().startswith("dash://"):
+                sl_url = f"dash://{rv['url']}"
+            elif rv.get("force_hls") and not rv["url"].lower().startswith("hls://"):
+                sl_url = f"hls://{rv['url']}"
+            else:
+                sl_url = rv["url"]
+            ph0 = int(v.get("preferredHeight") or 0)
+            sl_qual = f"{ph0}p60,{ph0}p,best" if ph0 > 0 else "best"
+            sl += [sl_url, sl_qual]
             streamlink_cmd = sl
             pipe_name = "Streamlink"
             cmd += ["-fflags", "+genpts+discardcorrupt", "-i", "pipe:0"]
@@ -2027,9 +2035,15 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
             continue
         active_audio_sources.append((f"{bg_aud_in_map[idx]}:a:0", m, ra["is_live"], pa.get("duration", 0.0)))
 
+    base_color_idx = None
+    if not can_video_copy and not has_primary_video:
+        cmd += ["-re", "-f", "lavfi", "-i", f"color=c={bg_color_ff}:s={out_w}x{out_h}:r={out_fps:.2f}"]
+        base_color_idx = input_idx
+        input_idx += 1
+
     anull_idx = None
     if len(active_audio_sources) == 0:
-        cmd += ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]
+        cmd += ["-re", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]
         anull_idx = input_idx
         input_idx += 1
         can_audio_copy = False
@@ -2040,7 +2054,10 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
     audio_map = f"{vid_in_map[0]}:a:0" if (has_primary_video and anull_idx is None) else f"{anull_idx}:a:0"
 
     if not can_video_copy:
-        fc.append(f"color=c={bg_color_ff}:s={out_w}x{out_h}:r={out_fps:.2f}[base0]")
+        if base_color_idx is not None:
+            fc.append(f"[{base_color_idx}:v]format=rgba[base0]")
+        else:
+            fc.append(f"color=c={bg_color_ff}:s={out_w}x{out_h}:r={out_fps:.2f}[base0]")
         cur_v = "base0"
 
         # Unified Z-Index stack across ALL visual layers
@@ -2254,8 +2271,8 @@ def prepare_and_build_ffmpeg(cfg, text_syncer, progress_path, disable_streamlink
             "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0",
             "-b:v", vbr, "-maxrate", vbr, "-bufsize", buf,
         ]
-        if universal_multi:
-            cmd += ["-minrate", vbr]
+        if universal_multi or not has_primary_video:
+            cmd += ["-minrate", vbr, "-x264-params", "nal-hrd=cbr:force-cfr=1"]
 
     if can_audio_copy:
         cmd += ["-c:a", "copy"]
