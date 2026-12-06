@@ -793,12 +793,37 @@ public class HasNativeBridge {
             if (low.contains("pstatic.net") || low.contains("chzzk.naver.com")) {
                 headers.put("Referer", "https://chzzk.naver.com/");
                 headers.put("Origin", "https://chzzk.naver.com");
-            } else if (low.contains("bilivideo")) {
+            } else if (low.contains("bilivideo") || low.contains("bilibili.com")) {
                 headers.put("Referer", "https://www.bilibili.com/");
                 headers.put("Origin", "https://www.bilibili.com");
             } else if (low.contains("vidio.com") || low.contains("vidio-com")) {
                 headers.put("Referer", "https://www.vidio.com/");
                 headers.put("Origin", "https://www.vidio.com");
+            } else if (low.contains("tiktokcdn") || low.contains("tiktok.com") || low.contains("tiktokv.com")) {
+                headers.put("Referer", "https://www.tiktok.com/");
+                headers.put("Origin", "https://www.tiktok.com");
+            } else if (low.contains("kick.com") || low.contains("live-video.net")) {
+                headers.put("Referer", "https://kick.com/");
+                headers.put("Origin", "https://kick.com");
+            } else if (low.contains("ttvnw.net") || low.contains("twitch.tv")) {
+                headers.put("Referer", "https://www.twitch.tv/");
+                headers.put("Origin", "https://www.twitch.tv");
+            } else if (low.contains("twimg.com") || low.contains("pscp.tv") || low.contains("x.com")) {
+                headers.put("Referer", "https://x.com/");
+                headers.put("Origin", "https://x.com");
+            } else if (low.contains("instagram.com") || low.contains("cdninstagram.com")) {
+                headers.put("Referer", "https://www.instagram.com/");
+                headers.put("Origin", "https://www.instagram.com");
+            } else if (low.contains("facebook.com") || low.contains("fbcdn.net")) {
+                headers.put("Referer", "https://www.facebook.com/");
+                headers.put("Origin", "https://www.facebook.com");
+            } else {
+                try {
+                    URL u = new URL(url);
+                    String origin = u.getProtocol() + "://" + u.getHost();
+                    headers.put("Referer", origin + "/");
+                    headers.put("Origin", origin);
+                } catch (Exception ignored) {}
             }
         }
         return headers;

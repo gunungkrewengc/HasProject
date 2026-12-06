@@ -121,7 +121,10 @@ body.canvas-fs .quick-edit-box.fs-open{display:flex;}
 .draw-surface.active{display:block;}
 .draw-toolbar{display:none;margin-top:8px;background:var(--card2);border:1px solid var(--accent);border-radius:10px;padding:8px;flex-direction:column;gap:6px;}
 .draw-toolbar.open{display:flex;}
-body.canvas-fs .draw-toolbar.open{position:fixed;bottom:8px;left:8px;right:8px;z-index:96;margin:0;background:rgba(9,13,22,.92);}
+body.canvas-fs .draw-toolbar.open{position:fixed;bottom:8px;left:8px;right:8px;z-index:96;margin:0;background:rgba(9,13,22,.90);transition:opacity .15s,transform .15s;}
+body.canvas-fs .draw-toolbar.open.pos-top{bottom:auto;top:48px;}
+body.canvas-fs .draw-toolbar.open.compact .draw-extra{display:none!important;}
+body.canvas-fs .draw-toolbar.open.drawing-now{opacity:.12;pointer-events:none;}
 
 .handle{position:absolute;width:30px;height:30px;display:none;align-items:center;justify-content:center;z-index:20;touch-action:none;}
 .layer-el.selected:not(.locked) .handle{display:flex;}
@@ -295,7 +298,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
         <button type="button" class="btn-xs" onclick="promptSavePreset()">Simpan</button>
         <button type="button" class="btn-xs danger" onclick="confirmDeletePreset()">Hapus</button>
       </div>
-      <div class="hint" style="margin:0;">v5.1.4 • Video Utama kini opsional (bisa Live Gambar/GIF/Teks/Solid/Coretan/Warna saja).</div>
+      <div class="hint" style="margin:0;">v5.1.5 • Video Utama kini opsional (bisa Live Gambar/GIF/Teks/Solid/Coretan/Warna saja).</div>
     </div>
   </div>
 
@@ -374,15 +377,17 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
     <!-- PALET MODE CORETAN KANVAS -->
     <div id="drawToolbar" class="draw-toolbar">
       <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:5px;">
-        <strong style="color:var(--accent2);font-size:12px;">✏️ Mode Coret Kanvas (Scroll di luar kanvas)</strong>
-        <div class="row" style="gap:4px;">
-          <button type="button" class="btn-xs" onclick="drawUndo()">↩ Undo</button>
-          <button type="button" class="btn-xs" onclick="drawRedo()">↪ Redo</button>
+        <strong style="color:var(--accent2);font-size:12px;">✏️ Mode Coret</strong>
+        <div class="row" style="gap:4px;flex-wrap:wrap;">
+          <button type="button" class="btn-xs" onclick="toggleDrawToolbarPos()" title="Pindah Atas/Bawah">⇅ Posisi</button>
+          <button type="button" class="btn-xs" onclick="toggleDrawToolbarCompact()" title="Ciutkan Palet">▾ Palet</button>
+          <button type="button" class="btn-xs" onclick="drawUndo()">↩</button>
+          <button type="button" class="btn-xs" onclick="drawRedo()">↪</button>
           <button type="button" class="btn-xs danger" onclick="drawClearAll()">Hapus</button>
           <button type="button" class="btn-xs green" onclick="finishDrawMode(true)">✓ Selesai</button>
         </div>
       </div>
-      <div class="row" style="flex-wrap:wrap;gap:4px;">
+      <div class="row draw-extra" style="flex-wrap:wrap;gap:4px;">
         <button type="button" class="btn-xs accent draw-tool-btn" data-tool="pen" onclick="setDrawTool('pen')">🖊️ Pena</button>
         <button type="button" class="btn-xs draw-tool-btn" data-tool="pencil" onclick="setDrawTool('pencil')">✏️ Pensil</button>
         <button type="button" class="btn-xs draw-tool-btn" data-tool="highlighter" onclick="setDrawTool('highlighter')">🖍️ Stabilo</button>
@@ -390,7 +395,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
         <button type="button" class="btn-xs draw-tool-btn" data-tool="marker" onclick="setDrawTool('marker')">⬛ Penutup</button>
         <button type="button" class="btn-xs draw-tool-btn" data-tool="eraser" onclick="setDrawTool('eraser')">🧽 Hapus</button>
       </div>
-      <div class="row" style="gap:8px;flex-wrap:wrap;">
+      <div class="row draw-extra" style="gap:8px;flex-wrap:wrap;">
         <input type="color" id="drawColorPicker" value="#ff2d55" style="width:36px;height:28px;padding:1px;" oninput="drawCfg.color=this.value">
         <div class="grow">
           <div class="slider-top"><span>Tebal Garis</span><span id="drawSizeLbl">6 px</span></div>
@@ -1070,7 +1075,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
 // ============================================================================
 // HASSTUDIO v5.1 — NATIVE BRIDGE, RATE-LIMIT GUARD & STATE
 // ============================================================================
-const APP_ENGINE_VERSION = '5.1.4';
+const APP_ENGINE_VERSION = '5.1.5';
 const MAX_TOTAL_LOCAL_ASSETS_BYTES = 6 * 1024 * 1024; // 6 MB safe Gist guard
 const __cbs = {};
 let __cbSeq = 1;
@@ -1484,9 +1489,10 @@ function syncCanvasDOM(){
       body.style.filter = 'none';
       body.style.opacity = String(Math.max(0.05, Number(obj.opacity ?? 100)/100));
       if(obj.previewDataUrl){
-        if(body.dataset.drKey !== obj.previewDataUrl.slice(-32)){
+        const dk = String(obj._ver||0) + ':' + obj.previewDataUrl.length;
+        if(body.dataset.drKey !== dk){
           body.innerHTML = `<img src="${obj.previewDataUrl}" style="object-fit:fill;">`;
-          body.dataset.drKey = obj.previewDataUrl.slice(-32);
+          body.dataset.drKey = dk;
         }
       } else {
         body.dataset.drKey = '';
@@ -1496,7 +1502,7 @@ function syncCanvasDOM(){
       body.style.filter = 'none'; body.style.opacity = '1';
       const al = obj.align || 'center';
       const txt = obj.sourceType === 'cloud'
-        ? (obj.url ? '[Cloud .txt]' : 'Link .txt kosong')
+        ? (obj._cloudPreview ? obj._cloudPreview : (obj.url ? '[Cloud .txt]' : 'Link .txt kosong'))
         : (obj.sourceType === 'live'
             ? (obj.content ? obj.content : '[Live Teks • Transparan]')
             : (obj.content || 'Teks kosong'));
@@ -1505,7 +1511,7 @@ function syncCanvasDOM(){
       const fw = obj.bold ? '800' : '500';
       const fs = obj.italic ? 'italic' : 'normal';
       const td = obj.underline ? 'underline' : 'none';
-      body.innerHTML = `<div class="layer-txt-preview" style="text-align:${al};color:${obj.color||'#fff'};background:${obj.box?'rgba(0,0,0,.55)':'transparent'};font-size:${px}px;font-weight:${fw};font-style:${fs};text-decoration:${td};">${escapeHtml(txt)}</div>`;
+      body.innerHTML = `<div class="layer-txt-preview" style="text-align:${al};color:${obj.color||'#fff'};background:${obj.box?hexToRgbaCss(obj.boxColor||'#000000',obj.boxOpacity??55):'transparent'};font-size:${px}px;font-weight:${fw};font-style:${fs};text-decoration:${td};">${escapeHtml(txt)}</div>`;
     }
   });
   updateInspector();
@@ -1772,10 +1778,21 @@ function openOrAddDrawing(existingId){
   toggleDrawMode(true);
 }
 
+function toggleDrawToolbarPos(){
+  const tb = document.getElementById('drawToolbar');
+  if(tb) tb.classList.toggle('pos-top');
+}
+function toggleDrawToolbarCompact(){
+  const tb = document.getElementById('drawToolbar');
+  if(tb) tb.classList.toggle('compact');
+}
 function toggleDrawMode(forceOn){
   if(typeof forceOn === 'boolean' ? forceOn : !drawActive){
-    if(!activeDrawingId && !state.drawings.length){ openOrAddDrawing(); return; }
-    if(!activeDrawingId) activeDrawingId = state.drawings[0].id;
+    const exists = activeDrawingId && state.drawings.some(x => x.id === activeDrawingId);
+    if(!exists){
+      if(state.drawings.length){ activeDrawingId = state.drawings[0].id; }
+      else { openOrAddDrawing(); return; }
+    }
     drawActive = true;
     document.body.classList.add('draw-lock');
     document.getElementById('drawToolbar').classList.add('open');
@@ -1805,6 +1822,7 @@ function finishDrawMode(save){
     if(dr){
       const dataUrl = cv.toDataURL('image/png');
       dr.previewDataUrl = dataUrl;
+      dr._ver = (dr._ver || 0) + 1;
       if(!dr.localAssetId) dr.localAssetId = 'draw_' + dr.id + '_' + Date.now().toString(36);
       if(hasNative() && typeof window.HasNative.saveAssetBase64 === 'function'){
         const sz = window.HasNative.saveAssetBase64(dr.localAssetId, dataUrl);
@@ -1876,6 +1894,7 @@ function drawClearAll(){
     e.preventDefault(); e.stopPropagation();
     cv.setPointerCapture(e.pointerId);
     drawPointerDown = true;
+    const tb = document.getElementById('drawToolbar'); if(tb) tb.classList.add('drawing-now');
     drawLastPt = getPt(e);
   });
   cv.addEventListener('pointermove', e => {
@@ -1907,6 +1926,7 @@ function drawClearAll(){
     drawLastPt = pt;
   });
   const endDraw = () => {
+    const tb = document.getElementById('drawToolbar'); if(tb) tb.classList.remove('drawing-now');
     if(drawPointerDown){ drawPointerDown = false; drawLastPt = null; pushDrawHistory(); }
   };
   cv.addEventListener('pointerup', endDraw);
@@ -1976,7 +1996,7 @@ function addText(){
     id, name:`Teks ${n}`, sourceType:'static', content:'', url:'', align:'center', syncInterval:5,
     rect:{x:5,y:82,w:90,h:12}, zIndex:50+n, locked:false, aspectMode:'free', rotate:0,
     fontSize:28, color:'#ffffff', bold:true, italic:false, underline:false,
-    anim:'none', running:false, speed:90, animAmp:10, animShow:5, animHide:10, box:false
+    anim:'none', running:false, speed:90, animAmp:10, animShow:5, animHide:10, box:false, boxColor:'#000000', boxOpacity:55
   });
   state.selectedId = id;
   renderAllLists(); scheduleCanvasSync(); recalcTelemetry(); toast(`Teks ${n} ditambahkan`);
@@ -2089,7 +2109,8 @@ function renderImages(){
       </div>
       <div class="row" style="gap:5px;">
         <input class="grow" placeholder="Link Gambar / GIF / WebP / APNG..." value="${escapeHtml(im.url)}" oninput="setImg('${im.id}','url',this.value)">
-        <button type="button" class="btn-xs accent" onclick="pickImageFromGallery('${im.id}')">📂 Galeri HP</button>
+        <button type="button" class="btn-xs" onclick="probeImage('${im.id}')">Cek</button>
+        <button type="button" class="btn-xs accent" onclick="pickImageFromGallery('${im.id}')">📂 Galeri</button>
       </div>
       ${im.localAssetId ? `<div class="hint" style="color:var(--green);">✅ File Lokal HP: <b>${escapeHtml(im.localName||'Galeri')}</b> (${(Number(im.sizeBytes||0)/1024).toFixed(0)} KB) — ikut 1x upload saat GO LIVE, HP boleh offline! <a href="#" style="color:var(--red);" onclick="event.preventDefault();clearImgLocal('${im.id}')">[Lepas]</a></div>` : ''}
       <div class="row" style="justify-content:space-between;margin-top:6px;flex-wrap:wrap;gap:5px;">
@@ -2266,7 +2287,7 @@ function renderTexts(){
       </div>
       ${tx.sourceType==='cloud'
         ? `<input placeholder="Link Google Docs / Dontpad / GitHub raw .txt..." value="${escapeHtml(tx.url)}" oninput="setTxt('${tx.id}','url',this.value)">
-           <div class="row" style="justify-content:flex-end;margin-top:4px;"><button type="button" class="btn-probe" onclick="startServerProbe('text','${tx.id}')">🧪 Tes Server Teks</button></div>`
+           <div class="row" style="justify-content:flex-end;margin-top:4px;gap:5px;"><button type="button" class="btn-xs accent" onclick="probeCloudText('${tx.id}')">Cek Teks</button><button type="button" class="btn-probe" onclick="startServerProbe('text','${tx.id}')">🧪 Tes Server Teks</button></div>`
         : `<input placeholder="${tx.sourceType==='live'?'Teks awal (ubah kapan saja di tab Proses)...':'Ketik tulisan overlay...'}" value="${escapeHtml(tx.content)}" oninput="setTxt('${tx.id}','content',this.value)">`}
       ${(tx.sourceType==='cloud' || tx.sourceType==='live') ? `
       <div style="margin-top:6px;">
@@ -2305,9 +2326,15 @@ function renderTexts(){
           </select>
         </div>
         <div style="display:flex;align-items:flex-end;">
-          <label class="check-row" style="margin:0;width:100%;"><input type="checkbox" ${tx.box?'checked':''} onchange="setTxt('${tx.id}','box',this.checked)"><span>Kotak Latar</span></label>
+          <label class="check-row" style="margin:0;width:100%;"><input type="checkbox" ${tx.box?'checked':''} onchange="setTxt('${tx.id}','box',this.checked,true)"><span>Kotak Latar</span></label>
         </div>
       </div>
+      ${tx.box ? `<div class="row" style="margin-top:6px;gap:6px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;padding:6px 8px;">
+        <span style="font-size:11px;color:var(--muted);">Latar Kotak:</span>
+        <input type="color" value="${tx.boxColor||'#000000'}" style="width:36px;height:26px;padding:1px;" oninput="setTxt('${tx.id}','boxColor',this.value)">
+        <div class="grow"><div class="slider-top"><span>Opasitas</span><span>${tx.boxOpacity??55}%</span></div>
+        <input type="range" min="0" max="100" value="${tx.boxOpacity??55}" oninput="setTxt('${tx.id}','boxOpacity',Number(this.value))"></div>
+      </div>`:''}
       ${anim==='interval' ? `<div class="grid2" style="margin-top:5px;">
         <div><label class="lbl">Muncul (dtk)</label><input type="number" min="1" max="300" value="${tx.animShow||5}" oninput="setTxt('${tx.id}','animShow',Number(this.value))"></div>
         <div><label class="lbl">Sembunyi (dtk)</label><input type="number" min="1" max="600" value="${tx.animHide||10}" oninput="setTxt('${tx.id}','animHide',Number(this.value))"></div>
@@ -2703,6 +2730,54 @@ function setCmdPreviewTab(tab){
   updateCommandPreview();
 }
 
+function hexToRgbaCss(hex, opPct){
+  let s = String(hex||'#000000').trim().replace('#','');
+  if(s.length===3) s = s.split('').map(c=>c+c).join('');
+  if(!/^[0-9a-fA-F]{6}$/.test(s)) s = '000000';
+  const r = parseInt(s.slice(0,2),16), g = parseInt(s.slice(2,4),16), b = parseInt(s.slice(4,6),16);
+  const a = Math.max(0, Math.min(1, Number(opPct ?? 55) / 100));
+  return `rgba(${r},${g},${b},${a.toFixed(2)})`;
+}
+
+async function probeImage(id){
+  const im = state.images.find(x => x.id === id);
+  if(!im || !im.url.trim()){ toast('Masukkan link gambar/GIF dulu'); return; }
+  toast('Mengecek gambar/GIF...');
+  const res = await nativeProbe(im.url.trim(), {});
+  addNetKB(35);
+  if(res && res.ok){
+    if(res.frame) im.previewDataUrl = res.frame;
+    if(res.isAnimated) im.isAnimated = true;
+    renderImages(); scheduleCanvasSync(); recalcTelemetry();
+    if(typeof renderQuickEditPanel === 'function') renderQuickEditPanel(true);
+    toast(`✅ Gambar valid ${res.width}x${res.height}${res.isAnimated?' (GIF/Animasi)':''}`);
+  } else {
+    toast((res && res.error) || 'Gagal di HP — coba tombol 🧪 Tes Server');
+  }
+}
+
+async function probeCloudText(id){
+  const tx = state.texts.find(x => x.id === id);
+  if(!tx || !tx.url.trim()){ toast('Masukkan link teks Cloud dulu'); return; }
+  let u = tx.url.trim();
+  const gh = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
+  const gd = u.match(/docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]+)/);
+  const dp = u.match(/^(https?:\/\/(?:www\.)?dontpad\.com\/.+?)\/?$/i);
+  if(gh) u = `https://raw.githubusercontent.com/${gh[1]}/${gh[2]}/${gh[3]}`;
+  else if(gd) u = `https://docs.google.com/document/d/${gd[1]}/export?format=txt`;
+  else if(dp) u = dp[1].toLowerCase().endsWith('.txt') ? dp[1] : dp[1] + '.txt';
+  toast('Membaca teks Cloud...');
+  const r = await nativeHttp('GET', u, {'User-Agent':'Mozilla/5.0'});
+  if(r && r.ok && typeof r.text === 'string'){
+    const clean = r.text.replace(/^\uFEFF/, '').trim();
+    tx._cloudPreview = clean.slice(0, 120);
+    scheduleCanvasSync();
+    toast(`✅ Teks terbaca (${clean.length} karakter)`);
+  } else {
+    toast(`Gagal baca teks (HTTP ${r?r.status:0}) — coba 🧪 Tes Server Teks`);
+  }
+}
+
 function buildRealtimeCommand(maskKey){
   const v0 = state.videos[0];
   const rawUrl = (v0 && v0.url || '').trim();
@@ -2716,14 +2791,76 @@ function buildRealtimeCommand(maskKey){
   if(!rawUrl && !state.images.length && !state.texts.length && !state.solids.length && !state.drawings.length && state.canvas.bgMode !== 'color'){
     return { cmd: 'Tambahkan Video, Gambar/GIF, Teks, Solid, Coretan, atau Latar Warna...', mode: 'SIAP', hasLocalAssets: false };
   }
+
+  const hdr = {};
+  if(v0 && (v0.headerMode || 'auto') !== 'none'){
+    const h0 = v0.headers || {};
+    if(h0.referer) hdr.referer = h0.referer.trim();
+    if(h0.origin) hdr.origin = h0.origin.trim();
+    if(h0.userAgent) hdr.userAgent = h0.userAgent.trim();
+    if(h0.cookie) hdr.cookie = h0.cookie.trim();
+    const low = rawUrl.toLowerCase();
+    if(!hdr.referer){
+      if(low.includes('pstatic.net') || low.includes('chzzk.naver.com')){
+        hdr.referer = 'https://chzzk.naver.com/';
+        hdr.origin = 'https://chzzk.naver.com';
+      } else if(low.includes('bilivideo.com') || low.includes('bilivideo.cn')){
+        hdr.referer = 'https://www.bilibili.com/';
+        hdr.origin = 'https://www.bilibili.com';
+      } else if(low.includes('vidio.com') || low.includes('vidio-com')){
+        hdr.referer = 'https://www.vidio.com/';
+        hdr.origin = 'https://www.vidio.com';
+      } else if(low.includes('tiktokcdn') || low.includes('tiktok.com')){
+        hdr.referer = 'https://www.tiktok.com/';
+        hdr.origin = 'https://www.tiktok.com';
+      }
+    }
+    if(hdr.referer && !hdr.origin){
+      const m = hdr.referer.match(/^(https?:\/\/[^\/]+)/i);
+      if(m) hdr.origin = m[1];
+    }
+  }
+
+  const lowUrl = rawUrl.toLowerCase();
+  const isHls = isHlsUrlJs(rawUrl);
+  const isDash = typeof isDashUrlJs === 'function' ? isDashUrlJs(rawUrl) : lowUrl.includes('.mpd');
+  const isTw = lowUrl.includes('twitch.tv/') && !lowUrl.includes('/videos/');
+  const isLive = rawUrl && (v0.mode === 'live' || (v0.mode === 'auto' && (isHls || isDash || isTw || lowUrl.includes('/live'))));
+  const useSl = isLive && (isHls || isDash || isTw) && !(v0.audioUrl || '').trim();
+
+  let slPrefix = '';
+  if(useSl){
+    const sl = ['streamlink', '--stdout', '--stream-segment-threads 4', '--hls-live-edge 2', '--ringbuffer-size 32M', '--retry-open 5'];
+    if(hdr.referer) sl.push(`--http-header "Referer=${hdr.referer}"`);
+    if(hdr.origin) sl.push(`--http-header "Origin=${hdr.origin}"`);
+    if(hdr.userAgent) sl.push(`--http-header "User-Agent=${hdr.userAgent}"`);
+    if(hdr.cookie) sl.push(`--http-header "Cookie=${hdr.cookie}"`);
+    const slTarget = isDash ? `"dash://${rawUrl}"` : (isHls ? `"hls://${rawUrl}"` : `"${rawUrl}"`);
+    const ph = Number(v0.preferredHeight || 0);
+    const slQual = ph > 0 ? `${ph}p60,${ph}p,best` : 'best';
+    sl.push(slTarget, slQual);
+    slPrefix = sl.join(' ') + ' | ';
+  }
+
   const hasLocalAssets = state.images.some(i => i.localAssetId || i.url.trim()) || state.solids.length > 0 || state.blurs.length > 0 || state.drawings.length > 0 || state.texts.length > 0;
   const ff = ['ffmpeg -hide_banner -loglevel warning -fflags +genpts+discardcorrupt'];
   if(rawUrl){
-    ff.push('-allowed_extensions ALL -allowed_segment_extensions ALL');
-    if(v0.mode !== 'live'){ ff.push('-re'); if(v0.loop) ff.push('-stream_loop -1'); }
-    ff.push(`-i "${rawUrl}"`);
+    if(useSl){
+      ff.push('-i pipe:0');
+    } else {
+      ff.push('-allowed_extensions ALL -allowed_segment_extensions ALL');
+      let hs = '';
+      if(hdr.referer) hs += `Referer: ${hdr.referer}\\r\\n`;
+      if(hdr.origin) hs += `Origin: ${hdr.origin}\\r\\n`;
+      if(hdr.userAgent) hs += `User-Agent: ${hdr.userAgent}\\r\\n`;
+      if(hdr.cookie) hs += `Cookie: ${hdr.cookie}\\r\\n`;
+      if(hs) ff.push(`-headers $'${hs}'`);
+      if(isLive && state.watchdog.reconnect) ff.push('-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -rw_timeout 15000000');
+      if(!isLive){ ff.push('-re'); if(v0.loop) ff.push('-stream_loop -1'); }
+      ff.push(`-i "${rawUrl}"`);
+    }
   } else {
-    ff.push(`-f lavfi -i "color=c=${(state.canvas.bgColor||'#000000').replace('#','0x')}:s=1280x720:r=30" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100"`);
+    ff.push(`-re -f lavfi -i "color=c=${(state.canvas.bgColor||'#000000').replace('#','0x')}:s=1280x720:r=30" -re -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100"`);
   }
 
   const isCopy = rawUrl && !hasLocalAssets && !state.quality.universalMultistream && state.canvas.bgMode==='direct' && state.canvas.ratio==='source' && state.quality.resolution==='source' && state.quality.fps==='source' && state.quality.bitrate==='source' && state.audios.length===0;
@@ -2731,12 +2868,16 @@ function buildRealtimeCommand(maskKey){
     ff.push('-c:v copy -c:a copy');
   } else {
     const br = state.quality.universalMultistream ? '4500k' : (state.quality.bitrate==='source'?'3500k':state.quality.bitrate);
-    ff.push(`-c:v libx264 -preset ${state.quality.preset||'veryfast'} -tune zerolatency -pix_fmt yuv420p -g 60 -b:v ${br} -maxrate ${br} -bufsize 9000k -c:a aac -b:a 128k -ar 44100 -ac 2`);
+    const extraCbr = (!rawUrl || state.quality.universalMultistream) ? ` -minrate ${br} -x264-params nal-hrd=cbr:force-cfr=1` : '';
+    ff.push(`-c:v libx264 -preset ${state.quality.preset||'veryfast'} -tune zerolatency -pix_fmt yuv420p -g 60 -b:v ${br} -maxrate ${br} -bufsize 9000k${extraCbr} -c:a aac -b:a 128k -ar 44100 -ac 2`);
   }
   if(targetUrls.length === 1) ff.push(`-flvflags no_duration_filesize -f flv "${targetUrls[0]}"`);
   else ff.push(`-flags +global_header -tag:v 0 -tag:a 0 -f tee "${targetUrls.map(u=>`[f=flv:onfail=ignore]${u}`).join('|')}"`);
 
-  return { cmd: ff.join(' '), mode: isCopy ? 'COPY' : (state.quality.universalMultistream ? 'UNIVERSAL' : 'ENCODE'), hasLocalAssets };
+  const modeLabel = isCopy
+    ? (useSl ? 'COPY • Streamlink' : 'COPY')
+    : (useSl ? 'ENCODE • Streamlink' : (state.quality.universalMultistream ? 'UNIVERSAL' : 'ENCODE'));
+  return { cmd: slPrefix + ff.join(' '), mode: modeLabel, hasLocalAssets };
 }
 
 function updateCommandPreview(){
@@ -2921,7 +3062,7 @@ function onSelectVidQuality(id, key){
   if(chosen.directUrl){ v.url=chosen.directUrl; if(chosen.audioUrl!==undefined) v.audioUrl=chosen.audioUrl; }
   else { if(chosen.originalUrl) v.url=chosen.originalUrl; v.sourceUrl=v.url; }
   v.preferredHeight=chosen.height||0; v.preferredFps=chosen.fps||0;
-  renderVideos(); recalcTelemetry();
+  renderVideos(); recalcTelemetry(); if(typeof renderQuickEditPanel==='function') renderQuickEditPanel(true);
 }
 function onAudUrlInput(id, val){
   const au=state.audios.find(x=>x.id===id); if(!au) return;
@@ -3205,7 +3346,7 @@ function buildPayload(revision, action='stream', sessionName=''){
       id:t.id, name:t.name, sourceType:t.sourceType, content:t.content, url:(t.url||'').trim(),
       align:t.align||'center', syncInterval:Math.max(5, Number(t.syncInterval)||5), rect:{...t.rect}, zIndex:t.zIndex,
       fontSize:t.fontSize, color:t.color, bold:!!t.bold, italic:!!t.italic, underline:!!t.underline,
-      anim:t.anim||'none', running:!!t.running, speed:t.speed||90, animAmp:t.animAmp||10, animShow:t.animShow||5, animHide:t.animHide||10, box:!!t.box
+      anim:t.anim||'none', running:!!t.running, speed:t.speed||90, animAmp:t.animAmp||10, animShow:t.animShow||5, animHide:t.animHide||10, box:!!t.box, boxColor:t.boxColor||'#000000', boxOpacity:t.boxOpacity??55
     })),
     audios: state.audios.filter(a=>a.url.trim()).map(a => ({
       id:a.id, name:a.name, url:a.url.trim(), mode:a.mode, loop:a.loop, volume:a.volume, delayMs:a.delayMs,
@@ -3745,11 +3886,14 @@ function renderQuickEditPanel(force){
           <option value="interval" ${anim==='interval'?'selected':''}>Berkala</option>
         </select>
         <button type="button" class="btn-xs ${o.box?'accent':''}" onclick="setTxt('${o.id}','box',${!o.box},true);renderQuickEditPanel(true)">Kotak</button>
-      </div>`;
+      </div>
+      ${o.box ? `<div class="row" style="margin-top:5px;gap:6px;"><input type="color" value="${o.boxColor||'#000000'}" style="width:36px;height:26px;padding:1px;" oninput="setTxt('${o.id}','boxColor',this.value)"><div class="grow"><div class="slider-top"><span>Opasitas Kotak</span><span>${o.boxOpacity??55}%</span></div><input type="range" min="0" max="100" value="${o.boxOpacity??55}" oninput="setTxt('${o.id}','boxOpacity',Number(this.value))"></div></div>`:''}
+      ${o.sourceType==='cloud' ? `<div class="row" style="margin-top:5px;"><button type="button" class="btn-xs accent grow" onclick="probeCloudText('${o.id}')">🔍 Cek & Preview Teks Cloud</button></div>`:''}`;
   } else if(found.kind === 'image'){
     bodyHtml = `
       <div class="row" style="gap:4px;">
         <input class="grow" placeholder="URL Gambar / GIF..." value="${escapeHtml(o.url||'')}" oninput="setImg('${o.id}','url',this.value)">
+        <button type="button" class="btn-xs" onclick="probeImage('${o.id}')">Cek</button>
         <button type="button" class="btn-xs accent" onclick="pickImageFromGallery('${o.id}').then(()=>renderQuickEditPanel(true))">📂 Galeri</button>
       </div>
       <div class="row" style="margin-top:5px;gap:6px;">

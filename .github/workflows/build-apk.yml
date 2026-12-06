@@ -1,4 +1,4 @@
-name: Build HasStudio v5.1.4 APK
+name: Build HasStudio v5.1.5 APK
 
 on:
   push:
@@ -31,25 +31,25 @@ jobs:
         run: |
           gradle assembleDebug --no-daemon --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk ../HasStudio.apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../HasStudio-v5.1.4.apk
-          ls -lh ../HasStudio.apk ../HasStudio-v5.1.4.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../HasStudio-v5.1.5.apk
+          ls -lh ../HasStudio.apk ../HasStudio-v5.1.5.apk
 
       - name: Upload HasStudio.apk Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HasStudio-v5.1.4-APK
-          path: HasStudio-v5.1.4.apk
+          name: HasStudio-v5.1.5-APK
+          path: HasStudio-v5.1.5.apk
           retention-days: 30
 
       - name: Publish Latest APK Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
-          name: HasStudio v5.1.4 APK (Build Terbaru)
+          name: HasStudio v5.1.5 APK (Build Terbaru)
           body: |
-            Build otomatis APK **HasStudio v5.1.4** selesai.
-            Unduh file `HasStudio.apk` atau `HasStudio-v5.1.4.apk` di bagian Assets lalu install di HP Android.
+            Build otomatis APK **HasStudio v5.1.5** selesai.
+            Unduh file `HasStudio.apk` atau `HasStudio-v5.1.5.apk` di bagian Assets lalu install di HP Android.
           files: |
             HasStudio.apk
-            HasStudio-v5.1.4.apk
+            HasStudio-v5.1.5.apk
           overwrite_files: true
