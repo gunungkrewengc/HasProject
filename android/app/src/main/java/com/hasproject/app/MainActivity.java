@@ -54,6 +54,8 @@ import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends Activity {
+    private android.webkit.ValueCallback<android.net.Uri[]> hsCookieFileCb;
+
     private static final int REQ_PICK_MEDIA = 4101;
     private static final int REQ_CREATE_LOG_DOC = 4102;
 
@@ -183,7 +185,23 @@ public class MainActivity extends Activity {
                 return super.shouldInterceptRequest(view, request);
             }
         });
-        appWebView.setWebChromeClient(new WebChromeClient());
+        appWebView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(android.webkit.WebView vw, android.webkit.ValueCallback<android.net.Uri[]> cb, FileChooserParams fcp) {
+                if (hsCookieFileCb != null) { hsCookieFileCb.onReceiveValue(null); hsCookieFileCb = null; }
+                hsCookieFileCb = cb;
+                try {
+                    android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+                    it.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                    it.setType("*/*");
+                    startActivityForResult(android.content.Intent.createChooser(it, "Pilih File"), 9412);
+                    return true;
+                } catch (Exception e) {
+                    hsCookieFileCb = null;
+                    return false;
+                }
+            }
+        });
         appWebView.addJavascriptInterface(new HasNativeBridge(this), "HasNative");
 
         root.addView(appWebView, new FrameLayout.LayoutParams(
@@ -326,6 +344,14 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == 9412 && hsCookieFileCb != null) {
+            android.net.Uri[] resUris = (resultCode == android.app.Activity.RESULT_OK && data != null && data.getData() != null)
+                    ? new android.net.Uri[]{ data.getData() } : null;
+            hsCookieFileCb.onReceiveValue(resUris);
+            hsCookieFileCb = null;
+            return;
+        }
+
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_PICK_MEDIA) {
             final String cbId = pendingPickCbId;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>HasStudio v5.1</title>
+<title>HasStudio v5.1.7</title>
 <style>
 :root{
   --bg:#090d16;--card:#111827;--card2:#172033;--border:#24314a;
@@ -298,7 +298,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
         <button type="button" class="btn-xs" onclick="promptSavePreset()">Simpan</button>
         <button type="button" class="btn-xs danger" onclick="confirmDeletePreset()">Hapus</button>
       </div>
-      <div class="hint" style="margin:0;">v5.1.6 • Video Utama kini opsional (bisa Live Gambar/GIF/Teks/Solid/Coretan/Warna saja).</div>
+      <div class="hint" style="margin:0;">v5.1.7 • Video Utama kini opsional (bisa Live Gambar/GIF/Teks/Solid/Coretan/Warna saja).</div>
     </div>
   </div>
 
@@ -450,7 +450,7 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
     </div>
   </div>
 
-  <!-- Sumber Video (Opsional di v5.1) -->
+  <!-- Sumber Video (Opsional di v5.1.7) -->
   <div class="card">
     <div class="card-head">
       <div>
@@ -891,14 +891,14 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
 <!-- ==================== SLIDE 4: AKUN ==================== -->
 <div id="page-account" class="page">
   <div class="card">
-    <div class="card-title">⚡ Login Cepat &amp; Setup Otomatis Akun Live (v5.1)</div>
-    <div class="card-sub" style="margin-bottom:8px;">Cukup tempel <b>1 Token GitHub (PAT: repo, workflow, gist)</b> — Username, Repo Publik, mesin <b>v5.1</b> (<code>live.yml</code>, <code>watchdog.py</code>, <code>probe-link.yml</code>, <code>probe_link.py</code>, <code>vps_setup.sh</code>), dan Secrets langsung dibuat otomatis!</div>
+    <div class="card-title">⚡ Login Cepat &amp; Setup Otomatis Akun Live (v5.1.7)</div>
+    <div class="card-sub" style="margin-bottom:8px;">Cukup tempel <b>1 Token GitHub (PAT: repo, workflow, gist)</b> — Username, Repo Publik, mesin <b>v5.1.7</b> (<code>live.yml</code>, <code>watchdog.py</code>, <code>probe-link.yml</code>, <code>probe_link.py</code>, <code>vps_setup.sh</code>), dan Secrets langsung dibuat otomatis!</div>
     <button class="btn-sec" style="width:100%;margin-bottom:8px;border-color:var(--accent);color:var(--accent2);" onclick="openGitHubTokenPage()">🔑 1. Buat Token GitHub (3 Scope Otomatis Tercentang)</button>
     <label class="lbl">2. Tempel GitHub Token (PAT Classic)</label>
     <input id="accPat" type="password" placeholder="ghp_...">
     <label class="lbl">Nama Repo Publik Live (Opsional)</label>
     <input id="accRepo" placeholder="Otomatis: HasProject-Live">
-    <button id="btnAutoSetup" class="btn-primary" style="margin-top:10px;padding:11px;font-size:13px;" onclick="autoSetupGitHubLive()">⚡ LOGIN &amp; UPDATE MESIN v5.1 OTOMATIS</button>
+    <button id="btnAutoSetup" class="btn-primary" style="margin-top:10px;padding:11px;font-size:13px;" onclick="autoSetupGitHubLive()">⚡ LOGIN &amp; UPDATE MESIN v5.1.7 OTOMATIS</button>
     <div id="autoSetupLog" class="status-box" style="margin-top:8px;display:none;"></div>
   </div>
 
@@ -1073,9 +1073,9 @@ input[type=range]{padding:0;height:6px;accent-color:var(--accent);border:none;}
 
 <script>
 // ============================================================================
-// HASSTUDIO v5.1 — NATIVE BRIDGE, RATE-LIMIT GUARD & STATE
+// HASSTUDIO v5.1.7 — NATIVE BRIDGE, RATE-LIMIT GUARD & STATE
 // ============================================================================
-const APP_ENGINE_VERSION = '5.1.6';
+const APP_ENGINE_VERSION = '5.1.7';
 const MAX_TOTAL_LOCAL_ASSETS_BYTES = 6 * 1024 * 1024; // 6 MB safe Gist guard
 const __cbs = {};
 let __cbSeq = 1;
@@ -1157,7 +1157,7 @@ function nativeProbe(url, headers={}){
       window.HasNative.probeMediaAsync(id, url, JSON.stringify(headers||{}));
     });
   }
-  return Promise.resolve({ok:false, error:'Gunakan APK HasStudio v5.1 untuk Cek & 1 Frame.'});
+  return Promise.resolve({ok:false, error:'Gunakan APK HasStudio v5.1.7 untuk Cek & 1 Frame.'});
 }
 
 function nativeExtract(url){
@@ -1168,7 +1168,7 @@ function nativeExtract(url){
       window.HasNative.extractStreamAsync(id, url);
     });
   }
-  return Promise.resolve({ok:false, needsSniffer:true, error:'Ekstraktor native berjalan penuh di APK HasStudio v5.1.'});
+  return Promise.resolve({ok:false, needsSniffer:true, error:'Ekstraktor native berjalan penuh di APK HasStudio v5.1.7.'});
 }
 
 function nativePickMedia(kind='image'){
@@ -1244,7 +1244,7 @@ function storeLoad(k){
 }
 
 // ============================================================================
-// APP STATE (v5.1)
+// APP STATE (v5.1.7)
 // ============================================================================
 let idSeq = 5;
 const state = {
@@ -2823,6 +2823,128 @@ function getLocalSiteCookieHeaderJs(url){
   }, true);
 })();
 
+
+/* === HASSTUDIO v5.1.7 TIKTOK LOCAL 1-FRAME & COOKIE FILE IMPORT === */
+function isTiktokPageUrlJs(u){
+  const low = String(u||'').trim().toLowerCase();
+  if(!low) return false;
+  if(!(low.includes('tiktok.com/') || low.includes('vt.tiktok.com/') || low.includes('vm.tiktok.com/'))) return false;
+  if(low.includes('tiktokcdn.com') || low.includes('.m3u8') || low.includes('.flv') || low.includes('/video/') || low.includes('/photo/')) return false;
+  return true;
+}
+
+function resolveTiktokLocalAndSync(rawUrl){
+  if(!isTiktokPageUrlJs(rawUrl)) return null;
+  if(!window.HasNative || typeof window.HasNative.resolveTiktokLive !== 'function') return null;
+  try{
+    const tk = localStorage.getItem('hs_local_cookie_tiktok') || '';
+    if(tk && typeof window.HasNative.setLocalSiteCookie === 'function'){
+      window.HasNative.setLocalSiteCookie('tiktok', tk);
+    }
+    const parsed = JSON.parse(window.HasNative.resolveTiktokLive(rawUrl) || '{}');
+    if(parsed && parsed.ok && parsed.url){
+      const vid = (typeof state !== 'undefined' && Array.isArray(state.videos))
+        ? state.videos.find(v => (v.url||'').trim() === rawUrl.trim())
+        : null;
+      if(vid){
+        vid.url = parsed.url;
+        if(Array.isArray(parsed.variants) && parsed.variants.length){
+          vid.qualities = parsed.variants.map(x => ({ label: x.label, url: x.url }));
+        }
+        if(typeof renderVideos === 'function') renderVideos();
+        if(typeof renderQuickEditPanel === 'function') renderQuickEditPanel(true);
+      }
+      if(typeof toast === 'function'){
+        toast(`✅ TikTok @${parsed.user} (${String(parsed.quality||'').toUpperCase()} ${parsed.vcodec||''}) — ambil 1 frame...`);
+      }
+      return parsed;
+    } else if(parsed && parsed.error && typeof toast === 'function'){
+      toast(`TikTok lokal: ${parsed.error}`);
+    }
+  }catch(_){}
+  return null;
+}
+
+(function initCookieImporterV517(){
+  const SITES = ['tiktok','youtube','vidio','x','twitter','kick','instagram','facebook','chzzk','other'];
+  try{
+    for(const s of SITES){
+      const saved = localStorage.getItem('hs_local_cookie_' + s) || '';
+      if(saved && window.HasNative && typeof window.HasNative.setLocalSiteCookie === 'function'){
+        window.HasNative.setLocalSiteCookie(s, saved);
+      }
+    }
+  }catch(_){}
+
+  function detectActiveCookieSite(card){
+    const active = card.querySelector('.active, .accent, .selected, [aria-selected="true"]');
+    const txt = ((active && active.textContent) || '').toLowerCase();
+    for(const s of SITES){ if(txt.includes(s)) return s; }
+    const ta = card.querySelector('textarea');
+    const idPh = ((ta && ((ta.id||'') + ' ' + (ta.placeholder||''))) || '').toLowerCase();
+    for(const s of SITES){ if(idPh.includes(s)) return s; }
+    return 'tiktok';
+  }
+
+  function mountImportBtn(){
+    if(document.getElementById('hsCookieImportBtn')) return;
+    const cards = Array.from(document.querySelectorAll('.card, section, div'));
+    const card = cards.find(el => (el.textContent||'').includes('Manajer Cookie') && el.querySelector('textarea'));
+    if(!card) return;
+    const ta = card.querySelector('textarea');
+    if(!ta || !ta.parentElement) return;
+
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = 'hsCookieFileInput';
+    inp.accept = '.txt,.json,text/plain,*/*';
+    inp.style.display = 'none';
+
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.cssText = 'gap:6px;margin:6px 0;justify-content:space-between;flex-wrap:wrap;';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'hsCookieImportBtn';
+    btn.className = 'btn-xs accent';
+    btn.textContent = '📂 Import File Cookie (.txt / .json)';
+    btn.onclick = () => { inp.value = ''; inp.click(); };
+
+    const hint = document.createElement('span');
+    hint.style.cssText = 'font-size:11px;color:var(--muted);';
+    hint.textContent = 'Otomatis aktif di Web Sniffer & 1 Frame HP';
+
+    inp.onchange = (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if(!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const content = String(reader.result || '').trim();
+        if(!content){ if(typeof toast==='function') toast('File cookie kosong'); return; }
+        const curTa = card.querySelector('textarea') || ta;
+        curTa.value = content;
+        curTa.dispatchEvent(new Event('input', { bubbles: true }));
+        curTa.dispatchEvent(new Event('change', { bubbles: true }));
+        const site = detectActiveCookieSite(card);
+        if(typeof syncLocalSiteCookie === 'function') syncLocalSiteCookie(site, content);
+        if(typeof toast === 'function') toast(`✅ ${f.name} dimuat (${site.toUpperCase()})! Langsung aktif di Sniffer & 1 Frame.`);
+      };
+      reader.readAsText(f);
+    };
+
+    row.appendChild(btn);
+    row.appendChild(hint);
+    row.appendChild(inp);
+    ta.parentElement.insertBefore(row, ta);
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountImportBtn);
+  else mountImportBtn();
+  setTimeout(mountImportBtn, 800);
+  setTimeout(mountImportBtn, 2000);
+})();
+
 function hexToRgbaCss(hex, opPct){
   let s = String(hex||'#000000').trim().replace('#','');
   if(s.length===3) s = s.split('').map(c=>c+c).join('');
@@ -3292,7 +3414,7 @@ function updateAccountSummary(){
   else { el.textContent='• Belum login'; el.style.color='var(--amber)'; }
 }
 function openGitHubTokenPage(){
-  const u='https://github.com/settings/tokens/new?description=HasStudio-v5.1&scopes=repo,workflow,gist';
+  const u='https://github.com/settings/tokens/new?description=HasStudio-v5.1.7&scopes=repo,workflow,gist';
   if(hasNative()) window.HasNative.openExternalUrl(u); else window.open(u,'_blank');
 }
 function saveAccount(silent=false){
@@ -3346,7 +3468,7 @@ async function autoSetupGitHubLive(){
   const logBox=document.getElementById('autoSetupLog'), btn=document.getElementById('btnAutoSetup');
   if(!pat){ toast('Tempel Token GitHub (PAT) dulu'); return; }
   logBox.style.display='block'; const steps=[]; const pushLog=m=>{ steps.push(m); logBox.textContent=steps.join('\n'); };
-  btn.disabled=true; btn.textContent='Memasang Mesin HasStudio v5.1...';
+  btn.disabled=true; btn.textContent='Memasang Mesin HasStudio v5.1.7...';
   try{
     pushLog('[1/5] Memverifikasi Token GitHub...');
     const ur=await nativeHttp('GET','https://api.github.com/user',ghHeaders(pat));
@@ -3359,21 +3481,21 @@ async function autoSetupGitHubLive(){
     const rr=await nativeHttp('GET',`https://api.github.com/repos/${username}/${desiredRepo}`,ghHeaders(pat));
     if(rr.ok){ branch=JSON.parse(rr.text).default_branch||'main'; pushLog(`      ✓ Repo siap (branch: ${branch})`); }
     else if(rr.status===404){
-      const cr=await nativeHttp('POST','https://api.github.com/user/repos',ghHeaders(pat),JSON.stringify({name:desiredRepo,private:false,auto_init:true,description:'HasStudio v5.1 Live Runner'}));
+      const cr=await nativeHttp('POST','https://api.github.com/user/repos',ghHeaders(pat),JSON.stringify({name:desiredRepo,private:false,auto_init:true,description:'HasStudio v5.1.7 Live Runner'}));
       if(!cr.ok) throw new Error(`Gagal buat repo (HTTP ${cr.status})`);
       branch=JSON.parse(cr.text).default_branch||'main'; pushLog('      ✓ Repo publik dibuat!'); await sleepMs(2200);
     } else throw new Error(`Gagal akses repo (HTTP ${rr.status})`);
 
-    pushLog('[3/5] Mengunggah scripts/watchdog.py & vps_setup.sh (v5.1)...');
-    await upsertGitHubRepoFile(username,desiredRepo,branch,'scripts/watchdog.py','templates/watchdog.py','HasStudio v5.1 Watchdog',pat);
-    await upsertGitHubRepoFile(username,desiredRepo,branch,'scripts/vps_setup.sh','templates/vps_setup.sh','HasStudio v5.1 VPS Setup',pat);
+    pushLog('[3/5] Mengunggah scripts/watchdog.py & vps_setup.sh (v5.1.7)...');
+    await upsertGitHubRepoFile(username,desiredRepo,branch,'scripts/watchdog.py','templates/watchdog.py','HasStudio v5.1.7 Watchdog',pat);
+    await upsertGitHubRepoFile(username,desiredRepo,branch,'scripts/vps_setup.sh','templates/vps_setup.sh','HasStudio v5.1.7 VPS Setup',pat);
     pushLog('      ✓ watchdog.py & vps_setup.sh siap');
 
     pushLog('[4/5] Mengunggah workflow live.yml, probe-link.yml & probe_link.py...');
-    await upsertGitHubRepoFile(username,desiredRepo,branch,'.github/workflows/live.yml','templates/live.yml','HasStudio v5.1 Live Workflow',pat);
-    await upsertGitHubRepoFile(username,desiredRepo,branch,'.github/workflows/probe-link.yml','templates/probe-link.yml','HasStudio v5.1 Probe Workflow',pat);
-    await upsertGitHubRepoFile(username,desiredRepo,branch,'scripts/probe_link.py','templates/probe_link.py','HasStudio v5.1 Probe Script',pat);
-    pushLog('      ✓ Semua workflow & probe v5.1 siap');
+    await upsertGitHubRepoFile(username,desiredRepo,branch,'.github/workflows/live.yml','templates/live.yml','HasStudio v5.1.7 Live Workflow',pat);
+    await upsertGitHubRepoFile(username,desiredRepo,branch,'.github/workflows/probe-link.yml','templates/probe-link.yml','HasStudio v5.1.7 Probe Workflow',pat);
+    await upsertGitHubRepoFile(username,desiredRepo,branch,'scripts/probe_link.py','templates/probe_link.py','HasStudio v5.1.7 Probe Script',pat);
+    pushLog('      ✓ Semua workflow & probe v5.1.7 siap');
 
     pushLog('[5/5] Menanam Secrets (APP_SECRET & GIST_TOKEN)...');
     let appSecret=document.getElementById('accSecret').value.trim();
@@ -3390,10 +3512,10 @@ async function autoSetupGitHubLive(){
     document.getElementById('accSecret').value=appSecret;
     saveAccount(true);
     storeSave('hasstudio_repo_engine_ver', APP_ENGINE_VERSION);
-    pushLog('\n✅ SELESAI 100%! Mesin repo sudah versi v5.1 penuh.');
-    toast(`Akun ${username}/${desiredRepo} siap v5.1!`);
+    pushLog('\n✅ SELESAI 100%! Mesin repo sudah versi v5.1.7 penuh.');
+    toast(`Akun ${username}/${desiredRepo} siap v5.1.7!`);
   }catch(e){ pushLog(`\n❌ ERROR: ${e.message||e}`); toast(e.message||String(e)); }
-  finally{ btn.disabled=false; btn.textContent='⚡ LOGIN & UPDATE MESIN v5.1 OTOMATIS'; }
+  finally{ btn.disabled=false; btn.textContent='⚡ LOGIN & UPDATE MESIN v5.1.7 OTOMATIS'; }
 }
 
 async function testGitHubConnection(){
@@ -3478,7 +3600,7 @@ async function createEncryptedGist(payloadObj){
     'monitor.json': { content: JSON.stringify({enabled:false, interval:10, expires_at:0}) }
   }, collectLocalAssetGistFiles(payloadObj));
 
-  const body = JSON.stringify({ description:`HasStudio v5.1 - ${payloadObj.sessionName||'Session'}`, public:false, files });
+  const body = JSON.stringify({ description:`HasStudio v5.1.7 - ${payloadObj.sessionName||'Session'}`, public:false, files });
   const r = await nativeHttp('POST','https://api.github.com/gists',ghHeaders(),body);
   addNetKB(body.length + (r.text||'').length);
   if(!r.ok) throw new Error(`Gagal buat Secret Gist (HTTP ${r.status}). Cek scope 'gist' & ukuran aset <= 6 MB.`);
@@ -3521,7 +3643,7 @@ async function startLive(){
     const dispBody=JSON.stringify({ ref:state.account.branch||'main', inputs:{ gist_id:gistId, ffmpeg_engine:state.engine.ffmpeg, ppa_name:state.engine.ppaName||'ppa:ubuntuhandbook1/ffmpeg9' } });
     const r=await nativeHttp('POST',`https://api.github.com/repos/${state.account.user}/${state.account.repo}/actions/workflows/live.yml/dispatches`,ghHeaders(),dispBody);
     addNetKB(dispBody.length);
-    if(!r.ok) throw new Error(`Gagal memicu live.yml (HTTP ${r.status}). Jalankan Update Mesin v5.1 di tab Akun.`);
+    if(!r.ok) throw new Error(`Gagal memicu live.yml (HTTP ${r.status}). Jalankan Update Mesin v5.1.7 di tab Akun.`);
 
     const newSes={ gistId, name:sesName, revision:1, runId:'', runNumber:'', status:'dispatched', serverMode:'github', engine:state.engine.ffmpeg, createdAt:new Date().toISOString(), lastSnapshot:payload, lastStatusObj:{state:'dispatched',revision:1,updated_at:new Date().toISOString()} };
     state.sessions.unshift(newSes);
@@ -4241,7 +4363,7 @@ function hotSwapFullStudio(){
 }
 
 // ============================================================================
-// SERVER PROBE (v5.1 — AUTO-UPDATES TO v5.1 + RECEIVES SERVER 1-FRAME THUMBNAIL)
+// SERVER PROBE (v5.1.7 — AUTO-UPDATES TO v5.1.7 + RECEIVES SERVER 1-FRAME THUMBNAIL)
 // ============================================================================
 let __probeCtx = null;
 function clearProbeTarget(kind, id){
@@ -4256,7 +4378,7 @@ async function ensureProbeWorkflowReady(user, repo, branch, pat){
   let uploaded=false;
   for(const [rp,ap] of files){
     const chk = forceUpdate ? {ok:false, status:404} : await nativeHttp('GET',`https://api.github.com/repos/${user}/${repo}/contents/${rp}?ref=${encodeURIComponent(branch)}`,ghHeaders(pat));
-    if(!chk.ok){ await upsertGitHubRepoFile(user,repo,branch,rp,ap,'HasStudio v5.1 update '+rp,pat); uploaded=true; }
+    if(!chk.ok){ await upsertGitHubRepoFile(user,repo,branch,rp,ap,'HasStudio v5.1.7 update '+rp,pat); uploaded=true; }
   }
   if(uploaded) await sleepMs(2500);
 }
@@ -4267,7 +4389,7 @@ async function getOrCreateProbeGist(encReq){
     if(pr.ok) return saved;
     storeSave('hasstudio_probe_gist_id','');
   }
-  const cr=await nativeHttp('POST','https://api.github.com/gists',ghHeaders(),JSON.stringify({description:'HasStudio Server Probe v5.1',public:false,files:{'probe_req.enc':{content:encReq},'probe_res.enc':{content:'PENDING'}}}));
+  const cr=await nativeHttp('POST','https://api.github.com/gists',ghHeaders(),JSON.stringify({description:'HasStudio Server Probe v5.1.7',public:false,files:{'probe_req.enc':{content:encReq},'probe_res.enc':{content:'PENDING'}}}));
   if(!cr.ok) throw new Error('Gagal buat Gist tes (HTTP '+cr.status+')');
   const id=JSON.parse(cr.text).id; storeSave('hasstudio_probe_gist_id',id); return id;
 }
@@ -4285,7 +4407,7 @@ async function startServerProbe(kind, id){
   if(__probeCtx && __probeCtx.timer) clearInterval(__probeCtx.timer);
   const probeId='prb-'+Date.now().toString(36);
   __probeCtx={ kind, id, probeId, result:null, timer:null, cancelled:false, startMs:Date.now(), etag:'' };
-  document.getElementById('probeModalTitle').textContent='🧪 Tes Server v5.1 — '+label;
+  document.getElementById('probeModalTitle').textContent='🧪 Tes Server v5.1.7 — '+label;
   document.getElementById('probeResultWrap').style.display='none';
   const prog=document.getElementById('probeProgress'); prog.style.display='block';
   prog.textContent='⏳ Menyiapkan workflow terpisah probe-link.yml...';
@@ -4701,7 +4823,7 @@ function confirmDeletePreset(){ const id=document.getElementById('presetSelect')
 function confirmClearAllStudio(){ openConfirmModal('🧹 Bersihkan Semua','Reset seluruh kanvas, layer, aset lokal sementara & tujuan RTMP? (Akun, Cookie & Preset tetap aman)','Ya, Bersihkan',()=>{ if(hasNative()) window.HasNative.clearAllAssets(); applyStudioSnapshotObject({v:51,canvas:{bgMode:'direct',bgColor:'#000000',ratio:'source'},videos:[{id:'v1',name:'Video Utama',primary:true,url:''}],images:[],solids:[],blurs:[],drawings:[],texts:[],audios:[],targets:[{id:'t1',url:'',key:''}]}); storeSave('hasproject_studio_draft_v1',''); toast('Studio dibersihkan'); }); }
 
 // ============================================================================
-// INIT HASSTUDIO v5.1
+// INIT HASSTUDIO v5.1.7
 // ============================================================================
 applyTheme(storeLoad('hasproject_theme_v1') || 'cyber-fire', false);
 loadAccount();

@@ -786,7 +786,245 @@ public class HasNativeBridge {
             LOCAL_SITE_COOKIES.remove(key);
         } else {
             LOCAL_SITE_COOKIES.put(key, rawCookie.trim());
+            injectWebViewCookies(key, rawCookie.trim());
         }
+    }
+
+    private void injectWebViewCookies(String site, String raw) {
+        try {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            cm.setAcceptCookie(true);
+            String defDom = ".tiktok.com";
+            if ("youtube".equals(site) || "yt".equals(site)) defDom = ".youtube.com";
+            else if ("vidio".equals(site)) defDom = ".vidio.com";
+            else if ("x".equals(site) || "twitter".equals(site)) defDom = ".x.com";
+            else if ("kick".equals(site)) defDom = ".kick.com";
+            else if ("instagram".equals(site) || "ig".equals(site)) defDom = ".instagram.com";
+            else if ("facebook".equals(site) || "fb".equals(site)) defDom = ".facebook.com";
+            else if ("chzzk".equals(site)) defDom = ".naver.com";
+
+            String s = raw.trim();
+            if (s.startsWith("[") || s.startsWith("{")) {
+                org.json.JSONArray arr = s.startsWith("[") ? new org.json.JSONArray(s) : new JSONObject(s).optJSONArray("cookies");
+                if (arr != null) {
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject c = arr.optJSONObject(i);
+                        if (c == null) continue;
+                        String name = c.optString("name", "").trim();
+                        if (name.isEmpty()) continue;
+                        String val = c.optString("value", "");
+                        String dom = c.optString("domain", defDom).trim();
+                        if (dom.isEmpty()) dom = defDom;
+                        String path = c.optString("path", "/").trim();
+                        if (path.isEmpty()) path = "/";
+                        applySingleWebCookie(cm, dom, path, name, val);
+                    }
+                    cm.flush();
+                    return;
+                }
+            }
+            boolean anyTab = false;
+            String[] lines = s.split("\\r?\\n");
+            for (String ln : lines) {
+                String t = ln.trim();
+                if (t.isEmpty() || t.startsWith("#")) continue;
+                String[] p = t.split("\\t");
+                if (p.length >= 7) {
+                    anyTab = true;
+                    String dom = p[0].trim().isEmpty() ? defDom : p[0].trim();
+                    String path = p[2].trim().isEmpty() ? "/" : p[2].trim();
+                    applySingleWebCookie(cm, dom, path, p[5].trim(), p[6]);
+                }
+            }
+            if (!anyTab && lines.length > 0 && lines[0].contains("=")) {
+                for (String kv : lines[0].split(";")) {
+                    int eq = kv.indexOf('=');
+                    if (eq > 0) {
+                        applySingleWebCookie(cm, defDom, "/", kv.substring(0, eq).trim(), kv.substring(eq + 1).trim());
+                    }
+                }
+            }
+            cm.flush();
+        } catch (Exception ignored) {}
+    }
+
+    private void applySingleWebCookie(android.webkit.CookieManager cm, String dom, String path, String name, String val) {
+        if (name == null || name.isEmpty()) return;
+        String cleanDom = dom.startsWith(".") ? dom.substring(1) : dom;
+        String ck = name + "=" + val + "; Path=" + path + (dom.startsWith(".") ? "; Domain=" + dom : "");
+        cm.setCookie("https://" + cleanDom, ck);
+        if (cleanDom.equalsIgnoreCase("tiktok.com")) {
+            cm.setCookie("https://www.tiktok.com", ck);
+            cm.setCookie("https://m.tiktok.com", ck);
+        }
+    }
+
+    private String[] hsHttpGetFollow(String startUrl, String cookieHdr, int maxBytes) throws Exception {
+        String cur = startUrl;
+        String desktopUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+        for (int hop = 0; hop < 7; hop++) {
+            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(cur).openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(12000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("User-Agent", desktopUa);
+            conn.setRequestProperty("Referer", "https://www.tiktok.com/");
+            conn.setRequestProperty("Origin", "https://www.tiktok.com");
+            conn.setRequestProperty("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8");
+            if (cookieHdr != null && !cookieHdr.isEmpty()) conn.setRequestProperty("Cookie", cookieHdr);
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.isEmpty()) break;
+                cur = new java.net.URL(new java.net.URL(cur), loc).toString();
+                continue;
+            }
+            java.io.InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            if (is != null) {
+                byte[] buf = new byte[4096];
+                int rd, tot = 0;
+                while ((rd = is.read(buf)) > 0) {
+                    int take = Math.min(rd, maxBytes - tot);
+                    if (take > 0) baos.write(buf, 0, take);
+                    tot += rd;
+                    if (tot >= maxBytes) break;
+                }
+                is.close();
+            }
+            conn.disconnect();
+            return new String[]{ String.valueOf(code), cur, baos.toString("UTF-8") };
+        }
+        return new String[]{ "0", cur, "" };
+    }
+
+    @JavascriptInterface
+    public String resolveTiktokLive(String rawUrl) {
+        JSONObject out = new JSONObject();
+        try {
+            out.put("ok", false);
+            if (rawUrl == null || rawUrl.trim().isEmpty()) {
+                out.put("error", "URL kosong");
+                return out.toString();
+            }
+            String u = rawUrl.trim();
+            String ck = parseLocalCookieHeader(LOCAL_SITE_COOKIES.get("tiktok"), "tiktok");
+            String user = "";
+            java.util.regex.Matcher mu = java.util.regex.Pattern.compile("/@([^/?#]+)").matcher(u);
+            if (mu.find()) {
+                user = mu.group(1);
+            } else {
+                String[] r1 = hsHttpGetFollow(u, ck, 120000);
+                String fu = r1[1];
+                String bd = r1[2];
+                java.util.regex.Matcher m2 = java.util.regex.Pattern.compile("/@([^/?#]+)").matcher(fu);
+                if (m2.find()) user = m2.group(1);
+                else {
+                    java.util.regex.Matcher m3 = java.util.regex.Pattern.compile("\"uniqueId\"\\s*:\\s*\"([^\"]+)\"").matcher(bd);
+                    if (m3.find()) user = m3.group(1);
+                    else {
+                        java.util.regex.Matcher m4 = java.util.regex.Pattern.compile("tiktok\\.com/@([^/?#\"\\\\]+)").matcher(bd);
+                        if (m4.find()) user = m4.group(1);
+                    }
+                }
+            }
+            if (user.isEmpty()) {
+                out.put("error", "Username TikTok tidak ditemukan dari link pendek");
+                return out.toString();
+            }
+            out.put("user", user);
+            String api = "https://www.tiktok.com/api-live/user/room/?aid=1988&sourceType=54&uniqueId=" + java.net.URLEncoder.encode(user, "UTF-8");
+            String[] attempts = (ck != null && !ck.isEmpty()) ? new String[]{ ck, "" } : new String[]{ "" };
+            String lastErr = "";
+            for (int a = 0; a < attempts.length; a++) {
+                String[] r2 = hsHttpGetFollow(api, attempts[a], 600000);
+                JSONObject j;
+                try {
+                    j = new JSONObject(r2[2]);
+                } catch (Exception ex) {
+                    lastErr = "Respon bukan JSON (HTTP " + r2[0] + ")";
+                    continue;
+                }
+                JSONObject data = j.optJSONObject("data");
+                JSONObject lr = data != null ? data.optJSONObject("liveRoom") : null;
+                int roomStatus = lr != null ? lr.optInt("status", -1) : -1;
+                out.put("roomStatus", roomStatus);
+                JSONObject sdo = lr != null ? lr.optJSONObject("streamData") : null;
+                JSONObject pd = sdo != null ? sdo.optJSONObject("pull_data") : null;
+                String rawSd = pd != null ? pd.optString("stream_data", "") : "";
+                if (rawSd.isEmpty()) {
+                    lastErr = "room_status=" + roomStatus + " (butuh cookie TikTok / offline)";
+                    continue;
+                }
+                JSONObject sdData = new JSONObject(rawSd).optJSONObject("data");
+                if (sdData == null) continue;
+                String[] order = new String[]{ "origin", "uhd_60", "uhd", "hd_60", "hd", "sd2", "sd1", "sd", "ld" };
+                java.util.List<String> keys = new java.util.ArrayList<>();
+                for (String k : order) if (sdData.has(k)) keys.add(k);
+                java.util.Iterator<String> it = sdData.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    if (!keys.contains(k) && !"ao".equals(k)) keys.add(k);
+                }
+                String bestH264Hls = "", bestH264Qual = "";
+                String bestHls = "", bestHlsQual = "", bestHlsCodec = "";
+                String bestFlv = "", bestFlvQual = "";
+                org.json.JSONArray variants = new org.json.JSONArray();
+                for (String q : keys) {
+                    JSONObject qObj = sdData.optJSONObject(q);
+                    JSONObject mn = qObj != null ? qObj.optJSONObject("main") : null;
+                    if (mn == null) continue;
+                    String hls = mn.optString("hls", "").trim();
+                    String flv = mn.optString("flv", "").trim();
+                    String vc = "?";
+                    try {
+                        JSONObject sp = new JSONObject(mn.optString("sdk_params", "{}"));
+                        vc = sp.optString("VCodec", sp.optString("vcodec", "?"));
+                    } catch (Exception ignored) {}
+                    if (!hls.isEmpty()) {
+                        JSONObject item = new JSONObject();
+                        item.put("label", q.toUpperCase(Locale.ROOT) + " (HLS • " + vc + ")");
+                        item.put("url", hls);
+                        item.put("codec", vc);
+                        item.put("proto", "hls");
+                        variants.put(item);
+                        if (bestHls.isEmpty()) { bestHls = hls; bestHlsQual = q; bestHlsCodec = vc; }
+                        if (bestH264Hls.isEmpty() && (vc.toLowerCase(Locale.ROOT).contains("264") || vc.toLowerCase(Locale.ROOT).contains("avc"))) {
+                            bestH264Hls = hls; bestH264Qual = q;
+                        }
+                    }
+                    if (!flv.isEmpty()) {
+                        JSONObject item = new JSONObject();
+                        item.put("label", q.toUpperCase(Locale.ROOT) + " (FLV • " + vc + ")");
+                        item.put("url", flv);
+                        item.put("codec", vc);
+                        item.put("proto", "flv");
+                        variants.put(item);
+                        if (bestFlv.isEmpty()) { bestFlv = flv; bestFlvQual = q; }
+                    }
+                }
+                String chosenUrl = !bestH264Hls.isEmpty() ? bestH264Hls : (!bestHls.isEmpty() ? bestHls : bestFlv);
+                String chosenQual = !bestH264Hls.isEmpty() ? bestH264Qual : (!bestHls.isEmpty() ? bestHlsQual : bestFlvQual);
+                String chosenCodec = !bestH264Hls.isEmpty() ? "h264" : (!bestHls.isEmpty() ? bestHlsCodec : "flv");
+                if (!chosenUrl.isEmpty()) {
+                    out.put("ok", true);
+                    out.put("url", chosenUrl);
+                    out.put("bestH264Hls", bestH264Hls);
+                    out.put("bestHls", bestHls);
+                    out.put("bestFlv", bestFlv);
+                    out.put("quality", chosenQual);
+                    out.put("vcodec", chosenCodec);
+                    out.put("usedCookie", !attempts[a].isEmpty());
+                    out.put("variants", variants);
+                    return out.toString();
+                }
+            }
+            out.put("error", lastErr.isEmpty() ? "Stream TikTok tidak ditemukan" : lastErr);
+        } catch (Exception e) {
+            try { out.put("error", e.getMessage() != null ? e.getMessage() : e.toString()); } catch (Exception ignored) {}
+        }
+        return out.toString();
     }
 
     private String parseLocalCookieHeader(String raw, String domainFilter) {
